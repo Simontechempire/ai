@@ -8,7 +8,7 @@ FACELESS AI is a hosted AI chat application with account management, conversatio
 2. In Render, open the FACELESS AI web service and go to **Environment**.
 3. Add:
    - `GROQ_API_KEY` — your private Groq API key
-   - `GROQ_MODEL` — `llama-3.3-70b-versatile` (or another model currently available to your Groq account)
+   - `GROQ_MODEL` — `openai/gpt-oss-120b` (or another model currently available to your Groq account)
 4. Save the environment changes and redeploy the service.
 5. Open the app, sign in, and send a test message.
 
@@ -43,7 +43,7 @@ curl https://YOUR-HOST/v1/chat/completions \
   -H "Authorization: Bearer fai_YOUR_KEY" \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "llama-3.3-70b-versatile",
+    "model": "openai/gpt-oss-120b",
     "messages": [{"role":"user","content":"Hello, FACELESS AI"}]
   }'
 ```
