@@ -10,8 +10,11 @@ if(savedModel)engine.setDefaultModel(savedModel.value);
 app.use(helmet({contentSecurityPolicy:false}));app.use(cors({origin:process.env.CORS_ORIGIN||true}));app.use(express.json({limit:'1mb'}));app.use(express.static(path.join(__dirname,'..','public')));
 app.use('/auth',rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-7',legacyHeaders:false}));
 const adminEmail=process.env.ADMIN_EMAIL,adminPassword=process.env.ADMIN_PASSWORD;
-if(adminEmail&&adminPassword&&adminPassword!=='change-this-admin-password'&&!db.prepare('SELECT id FROM users WHERE email=?').get(adminEmail))
- db.prepare('INSERT INTO users(id,name,email,password_hash,role) VALUES(?,?,?,?,?)').run(uuid(),'Administrator',adminEmail,bcrypt.hashSync(adminPassword,12),'admin');
+if(adminEmail&&adminPassword&&adminPassword!=='change-this-admin-password'){
+ const existingAdmin=db.prepare('SELECT id FROM users WHERE email=?').get(adminEmail);
+ if(!existingAdmin)db.prepare('INSERT INTO users(id,name,email,password_hash,role) VALUES(?,?,?,?,?)').run(uuid(),'Administrator',adminEmail,bcrypt.hashSync(adminPassword,12),'admin');
+ else db.prepare("UPDATE users SET role='admin' WHERE id=?").run(existingAdmin.id);
+}
 function signToken(user){return jwt.sign({sub:user.id,role:user.role},secret,{expiresIn:'7d'});}
 function auth(req,res,next){const token=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');if(!token)return res.status(401).json({error:{message:'Sign in to continue.'}});
  try{const payload=jwt.verify(token,secret),user=db.prepare('SELECT id,name,email,role FROM users WHERE id=?').get(payload.sub);if(!user)return res.status(401).json({error:{message:'Account not found.'}});req.user=user;next();}
