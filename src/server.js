@@ -7,7 +7,7 @@ if(process.env.NODE_ENV==='production'&&(!JWT_SECRET||JWT_SECRET.length<32))thro
 const secret=JWT_SECRET||'development-only-change-this-secret-before-deploying';
 const savedModel=db.prepare("SELECT value FROM settings WHERE key='default_model'").get();
 if(savedModel)engine.setDefaultModel(savedModel.value);
-app.use(helmet({contentSecurityPolicy:false}));app.use(cors({origin:process.env.CORS_ORIGIN||true}));app.use(express.json({limit:'1mb'}));app.use(express.static(path.join(__dirname,'..','public')));
+app.use(helmet({contentSecurityPolicy:false}));app.use(cors({origin:process.env.CORS_ORIGIN||true}));app.use(express.json({limit:'40mb'}));app.use(express.static(path.join(__dirname,'..','public')));
 const mailer=process.env.SMTP_HOST?nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:process.env.SMTP_SECURE==='true',auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}:undefined}):null;
 const uploadDir=path.join(__dirname,'..','uploads');require('fs').mkdirSync(uploadDir,{recursive:true});
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:25*1024*1024,files:5},fileFilter:(_r,f,cb)=>cb(null,/^(image\\/(png|jpeg|webp|gif)|video\\/(mp4|webm|quicktime)|application\\/pdf|text\\/(plain|csv|markdown)|application\\/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document)$/.test(f.mimetype))});
