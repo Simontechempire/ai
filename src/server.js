@@ -31,10 +31,10 @@ function admin(req,res,next){if(req.user?.role!=='admin')return res.status(403).
 function apiKeyAuth(req,res,next){const key=(req.headers.authorization||'').replace(/^Bearer\s+/i,'');if(!key.startsWith('fai_'))return res.status(401).json({error:{message:'A FACELESS API key is required.'}});
  const hash=crypto.createHash('sha256').update(key).digest('hex'),row=db.prepare('SELECT users.id,users.role FROM api_keys JOIN users ON users.id=api_keys.user_id WHERE api_keys.key_hash=?').get(hash);
  if(!row)return res.status(401).json({error:{message:'Invalid API key.'}});db.prepare('UPDATE api_keys SET last_used_at=CURRENT_TIMESTAMP WHERE key_hash=?').run(hash);req.apiUser=row;next();}
-function safeError(res,error){const message=error.message||'Unexpected server error',status=/fetch failed|ECONNREFUSED|Local model server|Local AI engine/i.test(message)?503:500;console.error('[FACELESS AI]',error);res.status(status).json({error:{message:status===503?'Cannot reach your Ollama server. Set OLLAMA_URL to the reachable Ollama address, make sure Ollama is running, and confirm the selected model is installed.':message}});}
+function safeError(res,error){const message=error.message||'Unexpected server error',status=error.status===429?429:(error.status>=400&&error.status<600?error.status:(/fetch failed|ECONNREFUSED|Groq|API key/i.test(message)?503:500));console.error('[FACELESS AI]',error);res.status(status).json({error:{message}});}
 function recordUsage(userId,endpoint,model,usage={}){db.prepare('INSERT INTO usage_events(id,user_id,endpoint,model,prompt_tokens,completion_tokens) VALUES(?,?,?,?,?,?)').run(uuid(),userId,endpoint,model||null,usage.prompt_tokens||0,usage.completion_tokens||0);}
 app.get('/health',async(_req,res)=>res.json({status:'ok',service:'FACELESS AI API',engine:await engine.health()}));
-app.get('/api/status',async(_req,res)=>res.json({name:'FACELESS AI',engine:await engine.health(),capabilities:['chat','streaming','image-input','file-uploads','api-keys','conversation-history']}));
+app.get('/api/status',async(_req,res)=>res.json({name:'FACELESS AI',engine:await engine.health(),capabilities:['hosted-chat','streaming','file-uploads','api-keys','conversation-history']}));
 app.post('/auth/register', async (req, res) => {
   const { name, email, password } = req.body || {};
   const cleanName = String(name || '').trim().slice(0, 80);
