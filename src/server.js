@@ -106,6 +106,19 @@ async function prepareChat(req,res){const{message,conversationId,attachments=[]}
  const history=db.prepare('SELECT role,content FROM messages WHERE conversation_id=? ORDER BY created_at DESC LIMIT 20').all(conversation.id).reverse();
  const safeAttachments=Array.isArray(attachments)?attachments.slice(0,5):[];const images=safeAttachments.filter(a=>a&&typeof a.data==='string'&&/^image\/(png|jpeg|webp|gif)$/.test(a.type)).map(a=>a.data).slice(0,4);const extracted=safeAttachments.filter(a=>typeof a.text==='string').map(a=>'\n\n[Attached file: '+String(a.name||'document').slice(0,120)+' ]\n'+a.text.slice(0,50000)).join('');if(extracted&&history.length)history[history.length-1].content+=extracted;if(images.length&&history.length)history[history.length-1].images=images;
  return{conversation,history};}
+app.post('/api/chat/local-save',auth,(req,res)=>{
+ const {message,answer,conversationId,model}=req.body||{};
+ if(typeof message!=='string'||!message.trim()||message.length>60000||typeof answer!=='string'||!answer.trim()||answer.length>100000)
+  return res.status(400).json({error:{message:'A valid user message and AI response are required.'}});
+ let conversation=conversationId&&db.prepare('SELECT * FROM conversations WHERE id=? AND user_id=?').get(conversationId,req.user.id);
+ if(conversationId&&!conversation)return res.status(404).json({error:{message:'Conversation not found.'}});
+ if(!conversation){const id=uuid(),title=message.trim().slice(0,55);db.prepare('INSERT INTO conversations(id,user_id,title) VALUES(?,?,?)').run(id,req.user.id,title);conversation={id,title};}
+ db.prepare('INSERT INTO messages(id,conversation_id,role,content) VALUES(?,?,?,?)').run(uuid(),conversation.id,'user',message.trim());
+ db.prepare('INSERT INTO messages(id,conversation_id,role,content) VALUES(?,?,?,?)').run(uuid(),conversation.id,'assistant',answer.trim());
+ db.prepare('UPDATE conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=?').run(conversation.id);
+ recordUsage(req.user.id,'browser-local',String(model||'on-device').slice(0,120),{prompt_tokens:0,completion_tokens:0});
+ res.json({conversationId:conversation.id,title:conversation.title,model:model||'on-device'});
+});
 app.post('/api/chat',auth,async(req,res)=>{try{const prepared=await prepareChat(req,res);if(!prepared)return;const result=await engine.chat([{role:'system',content:'You are FACELESS AI, a helpful, honest and capable AI assistant. Be clear and accurate.'},...prepared.history]);const answer=result.choices[0].message.content;
  db.prepare('INSERT INTO messages(id,conversation_id,role,content) VALUES(?,?,?,?)').run(uuid(),prepared.conversation.id,'assistant',answer);db.prepare('UPDATE conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=?').run(prepared.conversation.id);recordUsage(req.user.id,'dashboard',result.model,result.usage);
  res.json({conversationId:prepared.conversation.id,title:prepared.conversation.title,message:answer,model:result.model,usage:result.usage});}catch(error){safeError(res,error);}});
