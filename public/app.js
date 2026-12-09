@@ -26,11 +26,12 @@ async function ensureBrowserEngine(onStatus=()=>{}){
   const supported=webllm.prebuiltAppConfig?.model_list?.some(model=>model.model_id===LOCAL_MODEL);
   if(!supported)throw new Error('The selected model is not in the WebLLM model catalog.');
   status('Downloading AI model. Keep this page open…');
-  browserEngine=await withTimeout(webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:progress=>{
-   const pct=progress.progress!=null?Math.round(progress.progress*100):0;
-   const message=progress.text||('Downloading AI model… '+pct+'%');
-   status(message);$('#model-name').textContent='Downloading · '+pct+'%';
-  }}),12*60*1000,'AI model setup took more than 12 minutes. Check your connection/device memory and try again.');
+  browserEngine=await withTimeout(webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:()=>{
+   // Keep WebLLM's technical cache/download logs out of the chat UI.
+   // Show one calm, user-facing status instead of raw runtime messages.
+   status('Getting your AI ready…');
+   $('#model-name').textContent='Getting ready';
+  }}),12*60*1000,'AI setup took too long. Check your connection and device memory, then try again.');
   checkEngine();status('AI model ready. Generating your answer…');toast('On-device AI model is ready.');return browserEngine;
  })().catch(error=>{browserEnginePromise=null;$('#engine-label').textContent='AI setup failed';throw error;});
  return browserEnginePromise;
