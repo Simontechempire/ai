@@ -4,8 +4,6 @@ const {v4:uuid}=require('uuid');const nodemailer=require('nodemailer');const mul
 const app=express(),PORT=Number(process.env.PORT||3000),HOST=process.env.HOST||'0.0.0.0';
 const JWT_SECRET=process.env.JWT_SECRET;
 const secret=(()=>{if(JWT_SECRET&&JWT_SECRET.length>=32)return JWT_SECRET;const saved=db.prepare("SELECT value FROM settings WHERE key='jwt_secret'").get();if(saved?.value)return saved.value;const generated=crypto.randomBytes(48).toString('hex');db.prepare("INSERT INTO settings(key,value) VALUES('jwt_secret',?)").run(generated);console.warn('[FACELESS AI] JWT_SECRET was not configured; generated and stored a private signing secret in the SQLite database. Set JWT_SECRET explicitly for stable sessions across database migrations.');return generated;})();
-const savedModel=db.prepare("SELECT value FROM settings WHERE key='default_model'").get();
-if(savedModel)engine.setDefaultModel(savedModel.value);
 app.use(helmet({contentSecurityPolicy:false}));app.use(cors({origin:process.env.CORS_ORIGIN||true}));app.use(express.json({limit:'40mb'}));app.use(express.static(path.join(__dirname,'..','public')));
 const mailer=process.env.SMTP_HOST?nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:process.env.SMTP_SECURE==='true',auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}:undefined}):null;
 const uploadDir=path.join(__dirname,'..','uploads');require('fs').mkdirSync(uploadDir,{recursive:true});
