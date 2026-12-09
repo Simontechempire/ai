@@ -36,7 +36,7 @@ async function chat(messages, options = {}) {
         model: options.model || configuredModel,
         messages: normalizeMessages(messages),
         temperature: options.temperature ?? 0.7,
-        max_completion_tokens: options.max_tokens || 4096,
+        max_completion_tokens: options.max_tokens || 1800,
         stream: false
       }),
       signal: AbortSignal.timeout(120000)
@@ -67,7 +67,7 @@ async function *streamChat(messages, options = {}) {
         model: options.model || configuredModel,
         messages: normalizeMessages(messages),
         temperature: options.temperature ?? 0.7,
-        max_completion_tokens: options.max_tokens || 4096,
+        max_completion_tokens: options.max_tokens || 1800,
         stream: true,
         stream_options: { include_usage: true }
       }),
