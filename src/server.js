@@ -46,9 +46,7 @@ app.post('/api/chat',auth,async(req,res)=>{try{const prepared=await prepareChat(
  res.json({conversationId:prepared.conversation.id,title:prepared.conversation.title,message:answer,model:result.model,usage:result.usage});}catch(error){safeError(res,error);}});
 app.post('/api/chat/stream',auth,async(req,res)=>{let prepared;try{prepared=await prepareChat(req,res);if(!prepared)return;
  res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no'});res.flushHeaders?.();
- let answer='',meta={model:engine.getDefaultModel(),usage:{}};for await(const part of engine.streamChat([{role:'system',content:'You are FACELESS AI, a helpful, honest and capable AI assistant. Be clear and accurate.'},...prepared.history])){answer+=part.content;res.write('data: '+JSON.stringify({content:part.content})+'\n\n');if(part.model)meta.model=part.model;}
- // Ollama stream generator returns its final metadata as iterator return value.
- const iteratorMeta=await Promise.resolve(meta);
+ let answer='',meta={model:engine.getDefaultModel(),usage:{}};for await(const part of engine.streamChat([{role:'system',content:'You are FACELESS AI, a helpful, honest and capable AI assistant. Be clear and accurate.'},...prepared.history])){if(part.done){meta=part;continue;}answer+=part.content;res.write('data: '+JSON.stringify({content:part.content})+'\n\n');if(part.model)meta.model=part.model;}
  db.prepare('INSERT INTO messages(id,conversation_id,role,content) VALUES(?,?,?,?)').run(uuid(),prepared.conversation.id,'assistant',answer);
  db.prepare('UPDATE conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=?').run(prepared.conversation.id);
  recordUsage(req.user.id,'dashboard',meta.model,meta.usage);res.write('data: '+JSON.stringify({done:true,conversationId:prepared.conversation.id,title:prepared.conversation.title,model:meta.model,usage:meta.usage})+'\n\n');res.end();
@@ -56,7 +54,7 @@ app.post('/api/chat/stream',auth,async(req,res)=>{let prepared;try{prepared=awai
 function validateMessages(messages,res){if(!Array.isArray(messages)||!messages.length||messages.length>40){res.status(400).json({error:{message:'messages must be a non-empty array (maximum 40).'}});return false;}if(!messages.every(m=>m&&['system','user','assistant'].includes(m.role)&&typeof m.content==='string')){res.status(400).json({error:{message:'Each message needs a valid role and string content.'}});return false;}return true;}
 app.post('/v1/chat/completions',apiKeyAuth,async(req,res)=>{try{const{messages,model,temperature,stream}=req.body||{};if(!validateMessages(messages,res))return;
  if(stream){res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});res.flushHeaders?.();const id='chatcmpl-'+uuid(),created=Math.floor(Date.now()/1000),selected=model||engine.getDefaultModel();let finalUsage={};
- try{for await(const part of engine.streamChat(messages,{model,temperature})){res.write('data: '+JSON.stringify({id,object:'chat.completion.chunk',created,model:selected,choices:[{index:0,delta:{content:part.content},finish_reason:null}]})+'\n\n');}
+ try{for await(const part of engine.streamChat(messages,{model,temperature})){if(part.done){finalUsage=part.usage||{};continue;}res.write('data: '+JSON.stringify({id,object:'chat.completion.chunk',created,model:selected,choices:[{index:0,delta:{content:part.content},finish_reason:null}]})+'\n\n');}
  res.write('data: '+JSON.stringify({id,object:'chat.completion.chunk',created,model:selected,choices:[{index:0,delta:{},finish_reason:'stop'}]})+'\n\n');res.write('data: [DONE]\n\n');res.end();recordUsage(req.apiUser.id,'api',selected,finalUsage);
  }catch(e){res.write('data: '+JSON.stringify({error:{message:e.message}})+'\n\n');res.end();}return;}
  const result=await engine.chat(messages,{model,temperature});recordUsage(req.apiUser.id,'api',result.model,result.usage);res.json(result);

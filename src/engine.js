@@ -47,8 +47,7 @@ async function *streamChat(messages, options = {}) {
       const item = JSON.parse(line);
       if (item.error) throw new Error(item.error);
       if (item.message?.content) yield {content:item.message.content,model:item.model};
-      if (item.done) return {model:item.model || options.model || configuredModel,
-        usage:{prompt_tokens:item.prompt_eval_count||0,completion_tokens:item.eval_count||0,total_tokens:(item.prompt_eval_count||0)+(item.eval_count||0)}};
+      if (item.done) { yield {done:true,model:item.model || options.model || configuredModel,usage:{prompt_tokens:item.prompt_eval_count||0,completion_tokens:item.eval_count||0,total_tokens:(item.prompt_eval_count||0)+(item.eval_count||0)}}; return; }
     }
   }
   return {model:options.model || configuredModel,usage:{prompt_tokens:0,completion_tokens:0,total_tokens:0}};
