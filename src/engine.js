@@ -1,73 +1,133 @@
 const crypto = require('crypto');
-const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
-let configuredModel = process.env.OLLAMA_MODEL || 'llama3.2:3b';
+const GROQ_URL = 'https://api.groq.com/openai/v1';
+let configuredModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 
+function apiKey() {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) {
+    const error = new Error('FACELESS AI is not connected yet. Add GROQ_API_KEY in Render → Environment, then redeploy.');
+    error.status = 503;
+    throw error;
+  }
+  return key;
+}
 function setDefaultModel(name) {
   if (typeof name !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,120}$/.test(name)) throw new Error('Invalid model name.');
   configuredModel = name;
   return configuredModel;
 }
 function getDefaultModel() { return configuredModel; }
-
-async function listModels() {
-  const response = await fetch(OLLAMA_URL + '/api/tags', { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error('Local model server returned ' + response.status);
-  const data = await response.json();
-  return (data.models || []).map(m => ({ id: m.name, name: m.name, size: m.size, modified_at: m.modified_at, digest: m.digest }));
+function normalizeMessages(messages) {
+  return messages.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content ?? '') }));
+}
+function explainError(status, detail) {
+  if (status === 401) return 'Groq rejected the API key. Check GROQ_API_KEY in Render.';
+  if (status === 429) return 'Groq rate or usage limit reached. Check your Groq account limits.';
+  return 'Groq API error (' + status + '): ' + detail;
 }
 async function chat(messages, options = {}) {
+  const key = apiKey();
   let response;
-  try { response = await fetch(OLLAMA_URL + '/api/chat', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: options.model || configuredModel, messages, stream: false, options: { temperature: options.temperature ?? 0.7, num_ctx: 4096 } }),
-    signal: AbortSignal.timeout(180000)
-  }); } catch (error) { throw new Error('Cannot connect to Ollama. Set OLLAMA_URL to the reachable Ollama server address and make sure the server is running. Details: ' + error.message); }
-  if (!response.ok) throw new Error('Local AI engine error (' + response.status + '): ' + (await response.text()).slice(0, 300));
+  try {
+    response = await fetch(GROQ_URL + '/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({
+        model: options.model || configuredModel,
+        messages: normalizeMessages(messages),
+        temperature: options.temperature ?? 0.7,
+        max_completion_tokens: options.max_tokens || 4096,
+        stream: false
+      }),
+      signal: AbortSignal.timeout(120000)
+    });
+  } catch (error) {
+    if (error.status) throw error;
+    throw new Error('Could not connect to Groq: ' + error.message);
+  }
+  if (!response.ok) throw new Error(explainError(response.status, (await response.text()).slice(0, 700)));
   const data = await response.json();
-  return { id: 'chatcmpl-' + crypto.randomUUID(), object: 'chat.completion', created: Math.floor(Date.now()/1000), model: data.model || options.model || configuredModel,
-    choices: [{ index: 0, message: data.message, finish_reason: 'stop' }],
-    usage: { prompt_tokens: data.prompt_eval_count || 0, completion_tokens: data.eval_count || 0, total_tokens: (data.prompt_eval_count || 0)+(data.eval_count || 0) } };
+  return {
+    id: data.id || 'chatcmpl-' + crypto.randomUUID(),
+    object: 'chat.completion',
+    created: data.created || Math.floor(Date.now() / 1000),
+    model: data.model || options.model || configuredModel,
+    choices: data.choices || [],
+    usage: data.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+  };
 }
 async function *streamChat(messages, options = {}) {
+  const key = apiKey();
   let response;
-  try { response = await fetch(OLLAMA_URL + '/api/chat', {
-    method:'POST', headers:{'content-type':'application/json'},
-    body:JSON.stringify({model:options.model || configuredModel,messages,stream:true,options:{temperature:options.temperature ?? 0.7,num_ctx:4096}}),
-    signal:AbortSignal.timeout(180000)
-  }); } catch (error) { throw new Error('Cannot connect to Ollama. Set OLLAMA_URL to the reachable Ollama server address and make sure the server is running. Details: ' + error.message); }
-  if (!response.ok) throw new Error('Local AI engine error ('+response.status+'): '+(await response.text()).slice(0,300));
+  try {
+    response = await fetch(GROQ_URL + '/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({
+        model: options.model || configuredModel,
+        messages: normalizeMessages(messages),
+        temperature: options.temperature ?? 0.7,
+        max_completion_tokens: options.max_tokens || 4096,
+        stream: true,
+        stream_options: { include_usage: true }
+      }),
+      signal: AbortSignal.timeout(180000)
+    });
+  } catch (error) {
+    if (error.status) throw error;
+    throw new Error('Could not connect to Groq: ' + error.message);
+  }
+  if (!response.ok) throw new Error(explainError(response.status, (await response.text()).slice(0, 700)));
+  if (!response.body) throw new Error('Groq returned an empty streaming response.');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  let buffer = '', usage = {};
   while (true) {
-    const {value,done} = await reader.read();
+    const { value, done } = await reader.read();
     if (done) break;
-    buffer += decoder.decode(value,{stream:true});
-    const lines = buffer.split('\n'); buffer = lines.pop() || '';
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      const item = JSON.parse(line);
-      if (item.error) throw new Error(item.error);
-      if (item.message?.content) yield {content:item.message.content,model:item.model};
-      if (item.done) { yield {done:true,model:item.model || options.model || configuredModel,usage:{prompt_tokens:item.prompt_eval_count||0,completion_tokens:item.eval_count||0,total_tokens:(item.prompt_eval_count||0)+(item.eval_count||0)}}; return; }
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split('\n\n');
+    buffer = events.pop() || '';
+    for (const event of events) {
+      const line = event.split('\n').find(v => v.startsWith('data:'));
+      if (!line) continue;
+      const raw = line.slice(5).trim();
+      if (!raw || raw === '[DONE]') continue;
+      let item;
+      try { item = JSON.parse(raw); } catch { continue; }
+      if (item.error) throw new Error(item.error.message || 'Groq streaming error.');
+      const content = item.choices?.[0]?.delta?.content;
+      if (typeof content === 'string' && content) yield { content, model: item.model };
+      if (item.usage) usage = item.usage;
     }
   }
-  if (buffer.trim()) { const item=JSON.parse(buffer); if(item.error) throw new Error(item.error); if(item.message?.content) yield {content:item.message.content,model:item.model}; if(item.done) yield {done:true,model:item.model || options.model || configuredModel,usage:{prompt_tokens:item.prompt_eval_count||0,completion_tokens:item.eval_count||0,total_tokens:(item.prompt_eval_count||0)+(item.eval_count||0)}}; }
-  return {model:options.model || configuredModel,usage:{prompt_tokens:0,completion_tokens:0,total_tokens:0}};
+  yield {
+    done: true,
+    model: options.model || configuredModel,
+    usage: {
+      prompt_tokens: usage.prompt_tokens || 0,
+      completion_tokens: usage.completion_tokens || 0,
+      total_tokens: usage.total_tokens || 0
+    }
+  };
+}
+async function listModels() {
+  apiKey();
+  return [{ id: configuredModel, name: configuredModel, provider: 'Groq', hosted: true }];
 }
 async function health() {
-  try { const models = await listModels(); return {online:true,model:configuredModel,installedModels:models}; }
-  catch(error) { return {online:false,model:configuredModel,error:error.message,installedModels:[]}; }
+  if (!process.env.GROQ_API_KEY) return { online: false, provider: 'Groq', configured: false, model: configuredModel, error: 'GROQ_API_KEY is not configured.' };
+  try {
+    const response = await fetch(GROQ_URL + '/models', {
+      headers: { authorization: 'Bearer ' + process.env.GROQ_API_KEY },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) return { online: false, provider: 'Groq', configured: true, model: configuredModel, error: 'Groq returned HTTP ' + response.status };
+    return { online: true, provider: 'Groq', configured: true, model: configuredModel };
+  } catch (error) {
+    return { online: false, provider: 'Groq', configured: true, model: configuredModel, error: error.message };
+  }
 }
-async function pullModel(name, onProgress) {
-  const response = await fetch(OLLAMA_URL + '/api/pull', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,stream:true}),signal:AbortSignal.timeout(3600000)});
-  if (!response.ok) throw new Error('Model download failed ('+response.status+'): '+(await response.text()).slice(0,200));
-  const reader=response.body.getReader(), decoder=new TextDecoder(); let buffer='';
-  while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split('\n');buffer=lines.pop()||'';for(const line of lines){if(!line.trim())continue;const item=JSON.parse(line);if(item.error)throw new Error(item.error);onProgress(item);}}
-}
-async function deleteModel(name) {
-  const response=await fetch(OLLAMA_URL+'/api/delete',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({name}),signal:AbortSignal.timeout(30000)});
-  if(!response.ok)throw new Error('Could not delete model ('+response.status+'): '+(await response.text()).slice(0,200));
-  return true;
-}
-module.exports={chat,streamChat,health,listModels,pullModel,deleteModel,setDefaultModel,getDefaultModel,MODEL:configuredModel};
+async function pullModel() { throw new Error('Models are hosted by Groq. Local model downloads are not used.'); }
+async function deleteModel() { throw new Error('Groq-hosted models cannot be deleted from FACELESS AI.'); }
+module.exports = { chat, streamChat, health, listModels, pullModel, deleteModel, setDefaultModel, getDefaultModel, MODEL: configuredModel };
