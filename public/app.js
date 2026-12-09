@@ -31,13 +31,13 @@ $('#stop-button')?.addEventListener('click', () => { if (state.abort) { state.ab
 $('#history-search')?.addEventListener('input', e => { state.search = e.target.value; loadHistory(); });
 async function runHostedChat(message, pending, attachments = [], isRegen = false) {
   const node = pending.querySelector('.message-content');
-  const prompt = message + attachments.filter(a => typeof a.text === 'string').map(a => '\n\n[Attached file: ' + a.name + ']\n' + a.text).join('');
+  const prompt = message;
   if (attachments.some(a => a.type && a.type.startsWith('image/'))) toast('The selected Groq text model does not interpret image attachments. Text and document attachments are supported.');
   node.innerHTML = 'Connecting to FACELESS AI…'; node.classList.add('typing');
   state.abort = new AbortController();
   const stopBtn = $('#stop-button'); if (stopBtn) stopBtn.classList.remove('hidden');
   try {
-    const response = await fetch('/api/chat/stream', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + state.token }, body: JSON.stringify({ message: prompt, conversationId: state.conversationId }), signal: state.abort.signal });
+    const response = await fetch('/api/chat/stream', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + state.token }, body: JSON.stringify({ message: prompt, conversationId: state.conversationId, attachments }), signal: state.abort.signal });
     if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.error?.message || 'The hosted AI request failed.'); }
     if (!response.body) throw new Error('The server did not provide a response stream.');
     const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '', answer = '';
@@ -69,6 +69,87 @@ $('#file-input').onchange = async e => { const selected = Array.from(e.target.fi
 function renderAttachments() { $('#attachment-list').innerHTML = state.attachments.map((a, i) => '<span class="attachment-chip">' + escapeHtml(a.name) + ' <button type="button" data-attachment="' + i + '">×</button></span>').join(''); $$('[data-attachment]').forEach(b => b.onclick = () => { state.attachments.splice(Number(b.dataset.attachment), 1); renderAttachments(); }); }
 $('#profile-button').onclick = () => $('#profile-menu')?.classList.toggle('hidden');
 $('#logout').onclick = () => { localStorage.removeItem('fai_token'); state.token = null; state.user = null; showAuth(); };
-$('#theme-toggle').onclick = () => toast('Theme options coming soon');
+// Theme switching is handled by the persistent theme controller below.
 $('#open-sidebar').onclick = () => $('#sidebar')?.classList.add('open'); $('#close-sidebar').onclick = () => $('#sidebar')?.classList.remove('open');
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); newChat(); } });
+
+
+// FACELESS AI quality-of-life features
+(function initWorkspaceFeatures() {
+  const draftKey = () => 'fai_draft_' + (state.user?.id || 'guest');
+  const input = $('#message-input');
+
+  // Restore and automatically save the user's unfinished prompt on this device.
+  if (input) {
+    try { input.value = localStorage.getItem(draftKey()) || ''; } catch {}
+    input.addEventListener('input', () => {
+      try { localStorage.setItem(draftKey(), input.value); } catch {}
+      updatePromptCount();
+    });
+    updatePromptCount();
+  }
+
+  function updatePromptCount() {
+    if (!input) return;
+    let counter = $('#prompt-counter');
+    if (!counter) {
+      counter = document.createElement('small');
+      counter.id = 'prompt-counter';
+      counter.style.cssText = 'display:block;text-align:right;color:var(--muted);font-size:10px;padding:4px 6px 0';
+      $('#chat-form')?.append(counter);
+    }
+    const length = input.value.length;
+    counter.textContent = length.toLocaleString() + ' characters';
+    counter.style.color = length > 11000 ? '#ff8e9b' : 'var(--muted)';
+  }
+
+  // Restore a draft after login as well, when the user identity becomes available.
+  const originalShowApp = showApp;
+  showApp = function() {
+    originalShowApp();
+    if (input) {
+      try {
+        const saved = localStorage.getItem(draftKey());
+        if (saved && !input.value) input.value = saved;
+      } catch {}
+      updatePromptCount();
+    }
+  };
+
+  // Keep the theme choice between visits.
+  const savedTheme = (() => { try { return localStorage.getItem('fai_theme') || 'dark'; } catch { return 'dark'; } })();
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  document.addEventListener('click', event => {
+    if (!event.target.closest('#theme-toggle')) return;
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('fai_theme', next); } catch {}
+    toast(next === 'dark' ? 'Dark theme enabled' : 'Light theme enabled');
+  });
+
+  // Useful desktop and mobile keyboard shortcuts.
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && state.abort) {
+      state.abort.abort();
+      state.abort = null;
+    }
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === '/' && !event.shiftKey) {
+      event.preventDefault();
+      input?.focus();
+    } else if (key === 'n' && event.shiftKey) {
+      event.preventDefault();
+      if (!state.busy) newChat();
+    } else if (key === 'e' && event.shiftKey) {
+      event.preventDefault();
+      $('#export-chat')?.click();
+    }
+  });
+
+  // Clear the local draft only after a message has actually been submitted.
+  $('#chat-form')?.addEventListener('submit', () => {
+    try { localStorage.removeItem(draftKey()); } catch {}
+  });
+})();
