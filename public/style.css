@@ -10,3 +10,24 @@
 .model-list{margin-top:14px}.model-row{display:flex;align-items:center;gap:9px;border-top:1px solid var(--line);padding:12px 0;font-size:11px}.model-row>div{flex:1;min-width:0}.model-row b,.model-row small{display:block;overflow-wrap:anywhere}.model-row small{color:var(--muted);margin-top:4px}.model-default{color:#91ddb2;font-size:9px}
 .table-wrap{overflow:auto}.admin-table{width:100%;border-collapse:collapse;text-align:left;font-size:11px;white-space:nowrap}.admin-table th{color:var(--muted);font-size:9px;letter-spacing:1px;font-weight:600}.admin-table th,.admin-table td{padding:12px 10px;border-top:1px solid var(--line)}.admin-table td small{display:block;color:var(--muted);margin-top:4px}.table-action{border:1px solid var(--line);background:#24232f;border-radius:6px;padding:6px 8px;font-size:9px}.table-action.danger{color:#ff9aa5}.usage-chart{height:180px;display:flex;align-items:flex-end;gap:12px;padding:15px 3px 0}.usage-day{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px}.usage-bar{width:min(28px,80%);min-height:4px;border-radius:5px 5px 2px 2px;background:linear-gradient(0deg,#795bc2,#c2aaff)}.usage-day small{color:var(--muted);font-size:9px}.usage-day b{font-size:9px;color:#c9c2db}
 @media(max-width:850px){.admin-grid{grid-template-columns:1fr}.stats-grid{grid-template-columns:repeat(2,1fr)}.model-controls{flex-wrap:wrap}.model-controls input{flex-basis:100%}}
+
+/* Premium workspace polish */
+:root{--purple:#c4a8ff;--purple2:#9272e8}
+body{background:radial-gradient(ellipse at 75% -20%,#38275b44,transparent 42%),var(--bg)}
+.auth-card,.panel,.composer,.stat-card{backdrop-filter:blur(18px)}
+.auth-card{border-color:#59487566;box-shadow:0 28px 100px #0008,0 0 60px #9b7cf51a;animation:rise-in .65s cubic-bezier(.2,.8,.2,1) both}
+.brand-mark,.hero-orb{box-shadow:0 0 36px #ad8cff26,0 12px 35px #0004;animation:soft-float 5s ease-in-out infinite}
+.primary,.send-btn{box-shadow:0 5px 22px #a88bff26;transition:transform .2s,filter .2s,box-shadow .2s}
+.primary:hover,.send-btn:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 9px 30px #a88bff44}
+.suggestions button,.stat-card{transition:transform .22s,border-color .22s,background .22s}
+.suggestions button:hover,.stat-card:hover{transform:translateY(-4px);border-color:#8f78bd;box-shadow:0 15px 35px #0003}
+.message{animation:message-in .28s ease both}
+.composer{box-shadow:0 16px 55px #0004}
+.attach-btn{border:1px solid var(--line);background:#24232f;color:#d7c9ff;border-radius:8px;padding:6px 9px;font-size:10px}
+.attachment-list{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:9px}
+.attachment-chip{display:inline-flex;align-items:center;gap:7px;background:#302942;border:1px solid #51416d;border-radius:8px;padding:6px 9px;color:#e0d5ff;font-size:10px}
+.attachment-chip button{border:0;background:none;color:#ff9da8;font-size:15px}
+@keyframes rise-in{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes message-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes soft-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
