@@ -67,7 +67,7 @@ async function runBrowserChat(message,pending,attachments=[]){
  if(!answer)throw new Error('The local model returned an empty response. Please try again.');
  state.localHistory.push({role:'user',content:prompt},{role:'assistant',content:answer});
  node.classList.remove('typing');
- setStatus('Saving conversation…');
+ $('#engine-label').textContent='Browser AI ready';
  const saved=await api('/api/chat/local-save',{method:'POST',body:JSON.stringify({message:prompt,answer,conversationId:state.conversationId,model:LOCAL_MODEL})});
  state.conversationId=saved.conversationId;loadHistory();node.classList.remove('typing');
 }
