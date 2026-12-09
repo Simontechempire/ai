@@ -40,7 +40,7 @@ app.post('/auth/register', async (req, res) => {
   const cleanName = String(name || '').trim().slice(0, 80);
   const normalized = String(email || '').trim().toLowerCase();
   const emailParts = normalized.split('@');
-  const validEmail = emailParts.length === 2 &&
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
     emailParts[0].length > 0 &&
     emailParts[1].includes('.') &&
     !emailParts[1].startsWith('.') &&
