@@ -102,3 +102,31 @@ The model manager talks directly to the configured Ollama server. Ensure that on
 The dashboard uses `POST /api/chat/stream` and receives Server-Sent Events. API clients can set `"stream": true` in `POST /v1/chat/completions` to receive OpenAI-style streaming chunks and a final `[DONE]` event.
 
 Usage analytics are collected from completed model requests. Historical requests made before this usage table was introduced are not backfilled.
+
+
+## Email verification and attachments
+
+New account registration sends a six-digit verification code by email. Configure these server environment variables before enabling public signup:
+
+- `SMTP_HOST`
+- `SMTP_PORT` (usually 587)
+- `SMTP_SECURE` (`true` for implicit TLS, otherwise `false`)
+- `SMTP_USER`
+- `SMTP_PASSWORD`
+- `SMTP_FROM`
+
+Codes expire after ten minutes and are limited to five attempts. If SMTP is not configured, registration is intentionally disabled with a clear setup error; existing accounts can still sign in.
+
+The chat composer accepts images, PDF, plain text, CSV, Markdown and common video attachments (up to 25 MB per file, five files per message). PDF and text content is extracted into the prompt; images are passed to Ollama as image input. **Image understanding requires a vision-capable Ollama model** (for example, a suitable Llama Vision model). Video files can be attached, but the current model pipeline does not interpret video frames or audio.
+
+## Deployment troubleshooting
+
+If the dashboard says the AI engine is offline or a response fails with a network error:
+
+1. Confirm the Ollama service is running.
+2. Set `OLLAMA_URL` to the address reachable **from the FACELESS AI server**, not from your phone or browser. For a separate VPS, use its private network address where possible.
+3. Run `ollama list` on the Ollama host and confirm the configured model is installed.
+4. Keep port 11434 private and allow access only from the app server.
+5. Restart/redeploy FACELESS AI after changing its environment variables.
+
+On Render, `127.0.0.1:11434` points to the Render app container itself. It will not reach Ollama on a different VPS. Do not expose an unauthenticated Ollama port to the public internet.
