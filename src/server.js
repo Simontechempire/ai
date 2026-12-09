@@ -10,7 +10,13 @@ if(savedModel)engine.setDefaultModel(savedModel.value);
 app.use(helmet({contentSecurityPolicy:false}));app.use(cors({origin:process.env.CORS_ORIGIN||true}));app.use(express.json({limit:'40mb'}));app.use(express.static(path.join(__dirname,'..','public')));
 const mailer=process.env.SMTP_HOST?nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:process.env.SMTP_SECURE==='true',auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}:undefined}):null;
 const uploadDir=path.join(__dirname,'..','uploads');require('fs').mkdirSync(uploadDir,{recursive:true});
-const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:25*1024*1024,files:5},fileFilter:(_r,f,cb)=>cb(null,/^(image\\/(png|jpeg|webp|gif)|video\\/(mp4|webm|quicktime)|application\\/pdf|text\\/(plain|csv|markdown)|application\\/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document)$/.test(f.mimetype))});
+const allowedMimeTypes = new Set([
+  'image/png', 'image/jpeg', 'image/webp', 'image/gif',
+  'video/mp4', 'video/webm', 'video/quicktime',
+  'application/pdf', 'text/plain', 'text/csv', 'text/markdown',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+]);
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:25*1024*1024,files:5},fileFilter:(_r,f,cb)=>cb(null,allowedMimeTypes.has(f.mimetype))});
 app.use('/auth',rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-7',legacyHeaders:false}));
 const adminEmail=process.env.ADMIN_EMAIL,adminPassword=process.env.ADMIN_PASSWORD;
 if(adminEmail&&adminPassword&&adminPassword!=='change-this-admin-password'){
