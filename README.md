@@ -5,7 +5,7 @@ A self-hosted AI chat platform with its own REST API. The application does **not
 ## What is included
 
 - Responsive dark AI chat dashboard
-- Email/password registration and login
+- Email/password registration with emailed six-digit verification codes\n- Secure password hashing, expiring verification codes and attempt limits
 - SQLite-backed conversations and message history
 - Per-user API key creation and revocation (keys are shown only once)
 - OpenAI-style `POST /v1/chat/completions` endpoint
@@ -76,7 +76,7 @@ FACELESS AI owns the application server, user system, API routes, API-key system
 - Restrict network access to the Ollama port; do not expose port 11434 publicly.
 - Back up the persistent `data` and model volumes.
 - Choose a model whose memory requirements fit your host.
-- Add email verification, password reset, audit logs, usage quotas and billing before opening public registration at scale.
+- Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM for email verification. Add password reset, audit logs, usage quotas and billing before opening public registration at scale.
 - Do not deploy a public instance with development secrets.
 
 ## Current limitations
