@@ -112,7 +112,6 @@ async function *streamChat(messages, options = {}) {
   };
 }
 async function listModels() {
-  apiKey();
   return [{ id: configuredModel, name: configuredModel, provider: 'Groq', hosted: true }];
 }
 async function health() {
