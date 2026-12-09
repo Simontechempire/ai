@@ -23,7 +23,30 @@ async function checkEngine(){
 }
 async function loadHistory(){try{const data=await api('/api/conversations');$('#history').innerHTML=data.conversations.length?'':'<div class="empty-history">Your conversations will appear here.</div>';data.conversations.forEach(c=>{const b=document.createElement('button');b.className='history-item'+(c.id===state.conversationId?' active':'');b.textContent='◷  '+c.title;b.title=c.title;b.onclick=()=>openConversation(c.id);$('#history').append(b);});}catch{}}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function addMessage(role,content){$('#welcome').classList.add('hidden');$('#messages').classList.remove('hidden');const el=document.createElement('div');el.className='message '+role;el.innerHTML='<div class="msg-avatar">'+(role==='user'?'●':'✳')+'</div><div><div class="role">'+(role==='user'?'You':'FACELESS AI')+'</div><div class="message-content">'+escapeHtml(content)+'</div></div>';$('#messages').append(el);$('#messages').scrollTop=$('#messages').scrollHeight;return el;}
+async function copyMessage(button,node){
+ const value=node.textContent||'';
+ if(!value.trim())return toast('There is no text to copy yet.');
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(value);}
+  else{const area=document.createElement('textarea');area.value=value;area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const copied=document.execCommand('copy');area.remove();if(!copied)throw new Error('Clipboard permission unavailable');}
+  const old=button.textContent;button.textContent='✓ Copied';button.classList.add('copied');toast('Response copied');setTimeout(()=>{button.textContent=old;button.classList.remove('copied');},1600);
+ }catch{toast('Copy is unavailable in this browser. Select the response text to copy it.');}
+}
+function addMessage(role,content){
+ $('#welcome').classList.add('hidden');$('#messages').classList.remove('hidden');
+ const el=document.createElement('div');el.className='message '+role;
+ const avatar=document.createElement('div');avatar.className='msg-avatar';avatar.textContent=role==='user'?'●':'✳';
+ const body=document.createElement('div');body.className='message-body';
+ const heading=document.createElement('div');heading.className='role';heading.textContent=role==='user'?'You':'FACELESS AI';
+ const node=document.createElement('div');node.className='message-content';node.textContent=content;
+ body.append(heading,node);
+ if(role==='assistant'){
+  const actions=document.createElement('div');actions.className='message-actions';
+  const copy=document.createElement('button');copy.type='button';copy.className='message-copy';copy.textContent='Copy';copy.title='Copy response';
+  copy.addEventListener('click',()=>copyMessage(copy,node));actions.append(copy);body.append(actions);
+ }
+ el.append(avatar,body);$('#messages').append(el);$('#messages').scrollTop=$('#messages').scrollHeight;return el;
+}
 async function openConversation(id){try{const data=await api('/api/conversations/'+id);state.conversationId=id;state.localHistory=data.messages.map(m=>({role:m.role,content:m.content}));$('#messages').innerHTML='';$('#welcome').classList.add('hidden');$('#messages').classList.remove('hidden');data.messages.forEach(m=>addMessage(m.role,m.content));loadHistory();}catch(e){toast(e.message);}}
 function newChat(){state.conversationId=null;state.localHistory=[];$('#messages').innerHTML='';$('#messages').classList.add('hidden');$('#welcome').classList.remove('hidden');$('#message-input').focus();loadHistory();}
 $('#new-chat').onclick=newChat;
