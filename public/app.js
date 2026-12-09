@@ -1,7 +1,5 @@
 const $=s=>document.querySelector(s);
 const state={token:localStorage.getItem('fai_token'),user:null,conversationId:null,tab:'login',busy:false,pendingEmail:null,attachments:[],localHistory:[]};
-let browserEngine=null, browserEnginePromise=null;
-const LOCAL_MODEL='Llama-3.2-1B-Instruct-q4f16_1-MLC';
 const api=async(url,options={})=>{const response=await fetch(url,{...options,headers:{'content-type':'application/json',...(state.token?{authorization:'Bearer '+state.token}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error?.message||'Request failed');return data;};
 function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2800);}
 function showAuth(){$('#auth-screen').classList.remove('hidden');$('#app').classList.add('hidden');}
@@ -10,31 +8,18 @@ function setTab(tab){state.tab=tab;state.pendingEmail=null;$('#verify-wrap').cla
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 $('#auth-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form).entries());const submit=$('#auth-submit');submit.disabled=true;$('#auth-error').textContent='';try{if(state.pendingEmail){const data=await api('/auth/verify',{method:'POST',body:JSON.stringify({email:state.pendingEmail,code:body.code})});state.token=data.token;state.user=data.user;localStorage.setItem('fai_token',state.token);state.pendingEmail=null;showApp();return;}if(state.tab==='register'&&(!String(body.name||'').trim()||!String(body.email||'').trim()||String(body.password||'').length<8)){throw new Error('Enter your name, a valid email address, and a password with at least 8 characters.');}if(state.tab==='login'&&(!String(body.email||'').trim()||!body.password)){throw new Error('Enter your email address and password.');}const data=await api(state.tab==='login'?'/auth/login':'/auth/register',{method:'POST',body:JSON.stringify(body)});if(data.verificationRequired){state.pendingEmail=data.email;$('#verify-wrap').classList.remove('hidden');$('#name-wrap').classList.add('hidden');form.querySelector('input[name="email"]').readOnly=true;form.querySelector('input[name="email"]').value=data.email;form.querySelector('input[name="password"]').closest('.field').classList.add('hidden');$('#auth-submit').innerHTML='Verify email <span>✓</span>';$('#auth-error').textContent=data.message;return;}if(!data.token||!data.user)throw new Error('The server did not return a valid login session. Please try again.');state.token=data.token;state.user=data.user;localStorage.setItem('fai_token',state.token);showApp();}catch(err){$('#auth-error').textContent=err.message||'Unable to complete your request. Please try again.';}finally{submit.disabled=false;}});
 async function boot(){if(!state.token)return showAuth();try{const data=await api('/auth/me');state.user=data.user;showApp();}catch{localStorage.removeItem('fai_token');state.token=null;showAuth();}}
-async function checkEngine(){const ready=!!browserEngine;$('#engine-dot').style.background=ready?'#72d5a2':'#d8a34f';$('#engine-label').textContent=ready?'Browser AI ready':'Browser AI · downloads on first chat';$('#engine-dot').parentElement.classList.toggle('online',ready);$('#model-name').textContent=ready?LOCAL_MODEL:'On-device AI';}
-function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms)})]).finally(()=>clearTimeout(timer));}
-async function ensureBrowserEngine(onStatus=()=>{}){
- if(browserEngine)return browserEngine;
- if(browserEnginePromise)return browserEnginePromise;
- browserEnginePromise=(async()=>{
-  const status=(message)=>{onStatus(message);$('#engine-label').textContent=message;};
-  if(!navigator.gpu)throw new Error('WebGPU is not available in this browser/device. Browser-based AI cannot run here. Try a supported desktop Chrome browser.');
-  status('Checking graphics hardware…');
-  const adapter=await withTimeout(navigator.gpu.requestAdapter({powerPreference:'high-performance'}),20000,'Graphics adapter check timed out.');
-  if(!adapter)throw new Error('No compatible WebGPU graphics adapter was found.');
-  status('Loading AI runtime…');
-  const webllm=await withTimeout(import('https://esm.run/@mlc-ai/web-llm'),60000,'Could not download the AI runtime. Check your internet connection and reload.');
-  const supported=webllm.prebuiltAppConfig?.model_list?.some(model=>model.model_id===LOCAL_MODEL);
-  if(!supported)throw new Error('The selected model is not in the WebLLM model catalog.');
-  status('Downloading AI model. Keep this page open…');
-  browserEngine=await withTimeout(webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:()=>{
-   // Keep WebLLM's technical cache/download logs out of the chat UI.
-   // Show one calm, user-facing status instead of raw runtime messages.
-   status('Getting your AI ready…');
-   $('#model-name').textContent='Getting ready';
-  }}),12*60*1000,'AI setup took too long. Check your connection and device memory, then try again.');
-  checkEngine();status('AI model ready. Generating your answer…');toast('On-device AI model is ready.');return browserEngine;
- })().catch(error=>{browserEnginePromise=null;$('#engine-label').textContent='AI setup failed';throw error;});
- return browserEnginePromise;
+async function checkEngine(){
+ try {
+  const data=await api('/api/status'), engine=data.engine||{}, ready=engine.online===true;
+  $('#engine-dot').style.background=ready?'#72d5a2':'#d8a34f';
+  $('#engine-label').textContent=ready?'Groq AI connected':(engine.error||'Groq API key required');
+  $('#engine-dot').parentElement.classList.toggle('online',ready);
+  $('#model-name').textContent=engine.model||'Groq hosted AI';
+ } catch {
+  $('#engine-dot').style.background='#d8a34f';
+  $('#engine-label').textContent='AI connection unavailable';
+  $('#model-name').textContent='Groq hosted AI';
+ }
 }
 async function loadHistory(){try{const data=await api('/api/conversations');$('#history').innerHTML=data.conversations.length?'':'<div class="empty-history">Your conversations will appear here.</div>';data.conversations.forEach(c=>{const b=document.createElement('button');b.className='history-item'+(c.id===state.conversationId?' active':'');b.textContent='◷  '+c.title;b.title=c.title;b.onclick=()=>openConversation(c.id);$('#history').append(b);});}catch{}}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -45,49 +30,61 @@ $('#new-chat').onclick=newChat;
 document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>{$('#message-input').value=b.dataset.prompt;$('#message-input').focus();}));
 $('#message-input').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,180)+'px';});
 $('#message-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chat-form').requestSubmit();}});
-async function runBrowserChat(message,pending,attachments=[]){
+async function runHostedChat(message,pending,attachments=[]){
  const node=pending.querySelector('.message-content');
- const setStatus=text=>{node.textContent=text;node.classList.add('typing');$('#messages').scrollTop=$('#messages').scrollHeight;};
- setStatus('Preparing browser AI…');
- const runtime=await ensureBrowserEngine(setStatus);
- let prompt=message;
- const extracted=attachments.filter(a=>typeof a.text==='string').map(a=>'\\n\\n[Attached file: '+a.name+']\\n'+a.text).join('');
- if(extracted)prompt+=extracted;
- if(attachments.some(a=>a.type&&a.type.startsWith('image/')))toast('This starter model is text-only; image attachments are not interpreted yet.');
- const history=[...state.localHistory,{role:'user',content:prompt}].slice(-16);
- setStatus('Thinking… waiting for the first token.');
- const stream=await withTimeout(runtime.chat.completions.create({messages:[{role:'system',content:'You are FACELESS AI, a helpful, honest and capable AI assistant. Be clear, accurate and concise.'},...history],temperature:0.7,stream:true}),60000,'The AI engine did not start generating. Please retry.');
- const iterator=stream[Symbol.asyncIterator]();
- let answer='',first=true;
+ const prompt=message+attachments.filter(a=>typeof a.text==='string').map(a=>'\n\n[Attached file: '+a.name+']\n'+a.text).join('');
+ if(attachments.some(a=>a.type&&a.type.startsWith('image/')))toast('The selected Groq text model does not interpret image attachments. Text and document attachments are supported.');
+ node.textContent='Connecting to FACELESS AI…';node.classList.add('typing');
+ const response=await fetch('/api/chat/stream',{
+  method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+state.token},
+  body:JSON.stringify({message:prompt,conversationId:state.conversationId})
+ });
+ if(!response.ok){const error=await response.json().catch(()=>({}));throw new Error(error.error?.message||'The hosted AI request failed.');}
+ if(!response.body)throw new Error('The server did not provide a response stream.');
+ const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',answer='';
  while(true){
-  const result=await withTimeout(iterator.next(),first?120000:90000,first?'The model did not produce a response within 2 minutes. Your device may not have enough graphics memory.':'AI generation stalled. Please try a shorter message.');
-  if(result.done)break;
-  const part=result.value.choices?.[0]?.delta?.content||'';
-  if(part){answer+=part;node.textContent=answer;node.classList.remove('typing');first=false;$('#messages').scrollTop=$('#messages').scrollHeight;}
+  const {value,done}=await reader.read();if(done)break;
+  buffer+=decoder.decode(value,{stream:true});const events=buffer.split('\n\n');buffer=events.pop()||'';
+  for(const event of events){
+   const line=event.split('\n').find(part=>part.startsWith('data:'));if(!line)continue;
+   let data;try{data=JSON.parse(line.slice(5).trim());}catch{continue;}
+   if(data.error)throw new Error(data.error);
+   if(typeof data.content==='string'){answer+=data.content;node.textContent=answer;node.classList.remove('typing');$('#messages').scrollTop=$('#messages').scrollHeight;}
+   if(data.done){state.conversationId=data.conversationId||state.conversationId;if(data.model)$('#model-name').textContent=data.model;}
+  }
  }
- if(!answer)throw new Error('The local model returned an empty response. Please try again.');
- state.localHistory.push({role:'user',content:prompt},{role:'assistant',content:answer});
- node.classList.remove('typing');
- $('#engine-label').textContent='Browser AI ready';
- const saved=await api('/api/chat/local-save',{method:'POST',body:JSON.stringify({message:prompt,answer,conversationId:state.conversationId,model:LOCAL_MODEL})});
- state.conversationId=saved.conversationId;loadHistory();node.classList.remove('typing');
+ if(!answer)throw new Error('Groq returned an empty response. Please try again.');
+ node.classList.remove('typing');$('#engine-label').textContent='Groq AI connected';loadHistory();
 }
-$('#chat-form').addEventListener('submit',async e=>{e.preventDefault();if(state.busy)return;const input=$('#message-input'),message=input.value.trim();if(!message&&!state.attachments.length)return;state.busy=true;$('#send-button').disabled=true;input.value='';input.style.height='auto';const attachments=state.attachments.slice();state.attachments=[];renderAttachments();addMessage('user',message+(attachments.length?'\n📎 '+attachments.map(a=>a.name).join(', '):''));const pending=addMessage('assistant','Generating…');pending.querySelector('.message-content').classList.add('typing');try{await runBrowserChat(message,pending,attachments);}catch(err){pending.querySelector('.message-content').textContent=err.message;pending.querySelector('.message-content').classList.remove('typing');}finally{state.busy=false;$('#send-button').disabled=false;input.focus();}});
+$('#chat-form').addEventListener('submit',async e=>{
+ e.preventDefault();if(state.busy)return;
+ const input=$('#message-input'),message=input.value.trim();if(!message&&!state.attachments.length)return;
+ state.busy=true;$('#send-button').disabled=true;input.value='';input.style.height='auto';
+ const attachments=state.attachments.slice();state.attachments=[];renderAttachments();
+ addMessage('user',message+(attachments.length?'\n📎 '+attachments.map(a=>a.name).join(', '):''));
+ const pending=addMessage('assistant','Connecting…');pending.querySelector('.message-content').classList.add('typing');
+ try{await runHostedChat(message,pending,attachments);}
+ catch(err){pending.querySelector('.message-content').textContent=err.message;pending.querySelector('.message-content').classList.remove('typing');checkEngine();}
+ finally{state.busy=false;$('#send-button').disabled=false;input.focus();}
+});
 function switchView(view){const chat=view==='chat';$('#chat-view').classList.toggle('hidden',!chat);$('#developer-view').classList.toggle('hidden',view!=='developer');$('#admin-view').classList.toggle('hidden',view!=='admin');$('#page-name').textContent=chat?'AI Chat':view==='admin'?'Admin console':'API & Developers';document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view==='developer')loadKeys();if(view==='admin')loadAdmin();}
 document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>{if(b.dataset.view==='admin'&&state.user.role!=='admin')return toast('Administrator access required');switchView(b.dataset.view);$('#sidebar').classList.remove('open');});
 async function loadKeys(){try{const data=await api('/api/keys');$('#keys-list').innerHTML=data.keys.length?'':'<div class="empty-keys">No API keys yet. Create one to connect your application.</div>';data.keys.forEach(k=>{const row=document.createElement('div');row.className='key-row';row.innerHTML='<span>'+escapeHtml(k.name)+'</span><code>'+escapeHtml(k.key_prefix)+'••••••</code><button>Revoke</button>';row.querySelector('button').onclick=async()=>{if(!confirm('Revoke this API key?'))return;await api('/api/keys/'+k.id,{method:'DELETE'});loadKeys();};$('#keys-list').append(row);});}catch(e){$('#keys-list').textContent=e.message;}}
 $('#create-key').onclick=async()=>{const name=prompt('Name this API key:','My application');if(name===null)return;try{const data=await api('/api/keys',{method:'POST',body:JSON.stringify({name})});await loadKeys();const overlay=document.createElement('div');overlay.className='auth-screen';overlay.innerHTML='<div class="auth-card"><div class="brand-mark">✓</div><h2>API key created</h2><p class="muted">Copy it now. It will not be displayed again.</p><pre></pre><button class="primary full">Copy key</button><button class="copy-btn" style="margin-top:12px">Close</button></div>';overlay.querySelector('pre').textContent=data.key;overlay.querySelector('.primary').onclick=async()=>{await navigator.clipboard.writeText(data.key);toast('API key copied');};overlay.querySelector('.copy-btn').onclick=()=>overlay.remove();document.body.append(overlay);}catch(e){toast(e.message);}};
 $('#copy-example').onclick=async()=>{const text='curl -X POST https://YOUR-HOST/v1/chat/completions -H "Authorization: Bearer fai_YOUR_KEY" -H "Content-Type: application/json" -d \'{"model":"llama3.2:3b","messages":[{"role":"user","content":"Hello"}]}\'';await navigator.clipboard.writeText(text);toast('Example copied');};
-async function loadAdmin(){try{const [overview,users,usage,models]=await Promise.all([api('/api/admin/overview'),api('/api/admin/users'),api('/api/admin/usage'),api('/api/admin/models')]);const t=overview.totals;$('#admin-stats').innerHTML=[['USERS',t.users],['CHATS',t.conversations],['API REQUESTS',t.requests],['TOKENS USED',Number(t.tokens).toLocaleString()]].map(x=>'<div class="stat-card"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join('');$('#admin-engine-status').textContent='Browser inference · per user device';$('#usage-chart').innerHTML=overview.recent.length?overview.recent.map(d=>'<div class="usage-day"><div class="usage-bar" style="height:'+Math.max(5,Math.min(100,Number(d.requests)*8))+'%"></div><small>'+escapeHtml(d.day.slice(5))+'</small><b>'+d.requests+'</b></div>').join(''):'<p class="muted small">No request data yet.</p>';
+async function loadAdmin(){try{const [overview,users,usage,models]=await Promise.all([api('/api/admin/overview'),api('/api/admin/users'),api('/api/admin/usage'),api('/api/admin/models')]);const t=overview.totals;$('#admin-stats').innerHTML=[['USERS',t.users],['CHATS',t.conversations],['API REQUESTS',t.requests],['TOKENS USED',Number(t.tokens).toLocaleString()]].map(x=>'<div class="stat-card"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join('');$('#admin-engine-status').textContent='Groq hosted inference';$('#usage-chart').innerHTML=overview.recent.length?overview.recent.map(d=>'<div class="usage-day"><div class="usage-bar" style="height:'+Math.max(5,Math.min(100,Number(d.requests)*8))+'%"></div><small>'+escapeHtml(d.day.slice(5))+'</small><b>'+d.requests+'</b></div>').join(''):'<p class="muted small">No request data yet.</p>';
 $('#admin-users').innerHTML=users.users.map(u=>'<tr><td><b>'+escapeHtml(u.name)+'</b><small>'+escapeHtml(u.email)+'</small></td><td>'+escapeHtml(u.role)+'</td><td>'+u.conversations+'</td><td>'+u.api_keys+'</td><td>'+escapeHtml(u.created_at)+'</td><td><button class="table-action" data-role="'+u.id+'">'+(u.role==='admin'?'Make user':'Make admin')+'</button> <button class="table-action danger" data-delete="'+u.id+'">Delete</button></td></tr>').join('');
 document.querySelectorAll('[data-role]').forEach(b=>b.onclick=async()=>{const user=users.users.find(u=>u.id===b.dataset.role);try{await api('/api/admin/users/'+user.id+'/role',{method:'PATCH',body:JSON.stringify({role:user.role==='admin'?'user':'admin'})});toast('User role updated');loadAdmin();}catch(e){toast(e.message);}});
 document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Permanently delete this user and their conversations and API keys?'))return;try{await api('/api/admin/users/'+b.dataset.delete,{method:'DELETE'});toast('User deleted');loadAdmin();}catch(e){toast(e.message);}});
 $('#admin-usage').innerHTML=usage.events.length?usage.events.map(x=>'<tr><td>'+escapeHtml(x.email||'Deleted user')+'</td><td>'+escapeHtml(x.endpoint)+'</td><td>'+escapeHtml(x.model||'—')+'</td><td>'+(x.prompt_tokens+x.completion_tokens)+'</td><td>'+escapeHtml(x.created_at)+'</td></tr>').join(''):'<tr><td colspan="5">No API activity recorded yet.</td></tr>';
 renderModels(models);
 }catch(e){toast('Admin panel: '+e.message);}}
-function renderModels(data){$('#models-list').innerHTML=data.models.length?data.models.map(m=>'<div class="model-row"><div><b>'+escapeHtml(m.name)+'</b><small>'+((m.size/1024/1024/1024).toFixed(2))+' GB</small></div><span class="model-default">'+(m.name===data.defaultModel?'DEFAULT':'')+'</span><button class="table-action" data-default="'+escapeHtml(m.name)+'">Use</button><button class="table-action danger" data-remove="'+encodeURIComponent(m.name)+'">Delete</button></div>').join(''):'<p class="muted small">No models installed yet. Download one above.</p>';
-document.querySelectorAll('[data-default]').forEach(b=>b.onclick=async()=>{try{await api('/api/admin/models/default',{method:'PUT',body:JSON.stringify({name:b.dataset.default})});toast('Default model changed');loadAdmin();checkEngine();}catch(e){toast(e.message);}});
-document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete model '+decodeURIComponent(b.dataset.remove)+' from your Ollama server?'))return;try{await api('/api/admin/models/'+b.dataset.remove,{method:'DELETE'});toast('Model deleted');loadAdmin();}catch(e){toast(e.message);}});}
+function renderModels(data){
+ const model=data.defaultModel||'llama-3.3-70b-versatile';
+ $('#models-list').innerHTML='<div class="model-row"><div><b>'+escapeHtml(model)+'</b><small>Hosted by Groq · no local model download</small></div><span class="model-default">ACTIVE</span></div>';
+ const controls=document.querySelector('.model-controls');if(controls)controls.classList.add('hidden');
+ const progress=$('#model-progress');if(progress)progress.textContent='Model hosting and updates are managed by Groq.';
+}
 $('#pull-model').onclick=async()=>{const name=$('#model-pull-name').value.trim();if(!name)return toast('Enter a model name first');$('#pull-model').disabled=true;$('#model-progress').textContent='Connecting to model server…';try{const response=await fetch('/api/admin/models/pull',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+state.token},body:JSON.stringify({name})});if(!response.ok){const d=await response.json();throw new Error(d.error?.message||'Download failed');}const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';while(true){const{value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const events=buffer.split('\n\n');buffer=events.pop()||'';for(const event of events){const line=event.split('\n').find(x=>x.startsWith('data: '));if(!line)continue;const d=JSON.parse(line.slice(6));if(d.error)throw new Error(d.error);$('#model-progress').textContent=d.done?'Model download complete.':(d.status||'Downloading…')+(d.total?' · '+Math.round((d.completed||0)/d.total*100)+'%':'');}}toast('Model ready');$('#model-pull-name').value='';loadAdmin();checkEngine();}catch(e){$('#model-progress').textContent=e.message;toast(e.message);}finally{$('#pull-model').disabled=false;}};
 $('#attach-files').onclick=()=>$('#file-input').click();
 $('#file-input').onchange=async e=>{const selected=Array.from(e.target.files||[]);if(!selected.length)return;const form=new FormData();selected.forEach(file=>form.append('files',file));$('#attachment-list').textContent='Uploading '+selected.length+' file(s)…';try{const response=await fetch('/api/files',{method:'POST',headers:{authorization:'Bearer '+state.token},body:form});const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'Upload failed');state.attachments.push(...data.files);renderAttachments();}catch(err){toast(err.message);$('#attachment-list').textContent='';}e.target.value='';};
