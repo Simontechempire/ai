@@ -11,25 +11,28 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setT
 $('#auth-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,body=Object.fromEntries(new FormData(form).entries());const submit=$('#auth-submit');submit.disabled=true;$('#auth-error').textContent='';try{if(state.pendingEmail){const data=await api('/auth/verify',{method:'POST',body:JSON.stringify({email:state.pendingEmail,code:body.code})});state.token=data.token;state.user=data.user;localStorage.setItem('fai_token',state.token);state.pendingEmail=null;showApp();return;}if(state.tab==='register'&&(!String(body.name||'').trim()||!String(body.email||'').trim()||String(body.password||'').length<8)){throw new Error('Enter your name, a valid email address, and a password with at least 8 characters.');}if(state.tab==='login'&&(!String(body.email||'').trim()||!body.password)){throw new Error('Enter your email address and password.');}const data=await api(state.tab==='login'?'/auth/login':'/auth/register',{method:'POST',body:JSON.stringify(body)});if(data.verificationRequired){state.pendingEmail=data.email;$('#verify-wrap').classList.remove('hidden');$('#name-wrap').classList.add('hidden');form.querySelector('input[name="email"]').readOnly=true;form.querySelector('input[name="email"]').value=data.email;form.querySelector('input[name="password"]').closest('.field').classList.add('hidden');$('#auth-submit').innerHTML='Verify email <span>✓</span>';$('#auth-error').textContent=data.message;return;}if(!data.token||!data.user)throw new Error('The server did not return a valid login session. Please try again.');state.token=data.token;state.user=data.user;localStorage.setItem('fai_token',state.token);showApp();}catch(err){$('#auth-error').textContent=err.message||'Unable to complete your request. Please try again.';}finally{submit.disabled=false;}});
 async function boot(){if(!state.token)return showAuth();try{const data=await api('/auth/me');state.user=data.user;showApp();}catch{localStorage.removeItem('fai_token');state.token=null;showAuth();}}
 async function checkEngine(){const ready=!!browserEngine;$('#engine-dot').style.background=ready?'#72d5a2':'#d8a34f';$('#engine-label').textContent=ready?'Browser AI ready':'Browser AI · downloads on first chat';$('#engine-dot').parentElement.classList.toggle('online',ready);$('#model-name').textContent=ready?LOCAL_MODEL:'On-device AI';}
-async function ensureBrowserEngine(){
+function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms)})]).finally(()=>clearTimeout(timer));}
+async function ensureBrowserEngine(onStatus=()=>{}){
  if(browserEngine)return browserEngine;
  if(browserEnginePromise)return browserEnginePromise;
  browserEnginePromise=(async()=>{
-  if(!navigator.gpu)throw new Error('This device/browser does not provide WebGPU, which is required for private on-device AI. Try the latest Chrome on a supported computer or WebGPU-capable Android device.');
-  $('#engine-label').textContent='Checking device graphics…';
-  const adapter=await navigator.gpu.requestAdapter();
-  if(!adapter)throw new Error('WebGPU is present but no compatible graphics adapter was found on this device.');
-  $('#engine-label').textContent='Loading AI runtime…';
-  const webllm=await import('https://esm.run/@mlc-ai/web-llm');
+  const status=(message)=>{onStatus(message);$('#engine-label').textContent=message;};
+  if(!navigator.gpu)throw new Error('WebGPU is not available in this browser/device. Browser-based AI cannot run here. Try a supported desktop Chrome browser.');
+  status('Checking graphics hardware…');
+  const adapter=await withTimeout(navigator.gpu.requestAdapter({powerPreference:'high-performance'}),20000,'Graphics adapter check timed out.');
+  if(!adapter)throw new Error('No compatible WebGPU graphics adapter was found.');
+  status('Loading AI runtime…');
+  const webllm=await withTimeout(import('https://esm.run/@mlc-ai/web-llm'),60000,'Could not download the AI runtime. Check your internet connection and reload.');
   const supported=webllm.prebuiltAppConfig?.model_list?.some(model=>model.model_id===LOCAL_MODEL);
-  if(!supported)throw new Error('The selected AI model is not available in the loaded WebLLM model catalog. Refresh the page and try again.');
-  browserEngine=await webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:progress=>{
+  if(!supported)throw new Error('The selected model is not in the WebLLM model catalog.');
+  status('Downloading AI model. Keep this page open…');
+  browserEngine=await withTimeout(webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:progress=>{
    const pct=progress.progress!=null?Math.round(progress.progress*100):0;
-   $('#engine-label').textContent=progress.text||('Downloading AI model… '+pct+'%');
-   $('#model-name').textContent='Downloading · '+pct+'%';
-  }});
-  checkEngine();toast('On-device AI model is ready.');return browserEngine;
- })().catch(error=>{browserEnginePromise=null;$('#engine-label').textContent='AI setup failed';throw new Error('Could not load the browser AI model. Use an up-to-date Chrome/Edge browser with WebGPU and try again. Details: '+error.message);});
+   const message=progress.text||('Downloading AI model… '+pct+'%');
+   status(message);$('#model-name').textContent='Downloading · '+pct+'%';
+  }}),12*60*1000,'AI model setup took more than 12 minutes. Check your connection/device memory and try again.');
+  checkEngine();status('AI model ready. Generating your answer…');toast('On-device AI model is ready.');return browserEngine;
+ })().catch(error=>{browserEnginePromise=null;$('#engine-label').textContent='AI setup failed';throw error;});
  return browserEnginePromise;
 }
 async function loadHistory(){try{const data=await api('/api/conversations');$('#history').innerHTML=data.conversations.length?'':'<div class="empty-history">Your conversations will appear here.</div>';data.conversations.forEach(c=>{const b=document.createElement('button');b.className='history-item'+(c.id===state.conversationId?' active':'');b.textContent='◷  '+c.title;b.title=c.title;b.onclick=()=>openConversation(c.id);$('#history').append(b);});}catch{}}
@@ -42,20 +45,31 @@ document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click'
 $('#message-input').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,180)+'px';});
 $('#message-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chat-form').requestSubmit();}});
 async function runBrowserChat(message,pending,attachments=[]){
- const runtime=await ensureBrowserEngine();
+ const node=pending.querySelector('.message-content');
+ const setStatus=text=>{node.textContent=text;node.classList.add('typing');$('#messages').scrollTop=$('#messages').scrollHeight;};
+ setStatus('Preparing browser AI…');
+ const runtime=await ensureBrowserEngine(setStatus);
  let prompt=message;
  const extracted=attachments.filter(a=>typeof a.text==='string').map(a=>'\\n\\n[Attached file: '+a.name+']\\n'+a.text).join('');
  if(extracted)prompt+=extracted;
  if(attachments.some(a=>a.type&&a.type.startsWith('image/')))toast('This starter model is text-only; image attachments are not interpreted yet.');
  const history=[...state.localHistory,{role:'user',content:prompt}].slice(-16);
- const node=pending.querySelector('.message-content');node.textContent='';node.classList.remove('typing');
- let answer='';
- const stream=await runtime.chat.completions.create({messages:[{role:'system',content:'You are FACELESS AI, a helpful, honest and capable AI assistant. Be clear, accurate and concise.'},...history],temperature:0.7,stream:true});
- for await(const chunk of stream){const part=chunk.choices?.[0]?.delta?.content||'';if(part){answer+=part;node.textContent=answer;$('#messages').scrollTop=$('#messages').scrollHeight;}}
+ setStatus('Thinking… waiting for the first token.');
+ const stream=await withTimeout(runtime.chat.completions.create({messages:[{role:'system',content:'You are FACELESS AI, a helpful, honest and capable AI assistant. Be clear, accurate and concise.'},...history],temperature:0.7,stream:true}),60000,'The AI engine did not start generating. Please retry.');
+ const iterator=stream[Symbol.asyncIterator]();
+ let answer='',first=true;
+ while(true){
+  const result=await withTimeout(iterator.next(),first?120000:90000,first?'The model did not produce a response within 2 minutes. Your device may not have enough graphics memory.':'AI generation stalled. Please try a shorter message.');
+  if(result.done)break;
+  const part=result.value.choices?.[0]?.delta?.content||'';
+  if(part){answer+=part;node.textContent=answer;node.classList.remove('typing');first=false;$('#messages').scrollTop=$('#messages').scrollHeight;}
+ }
  if(!answer)throw new Error('The local model returned an empty response. Please try again.');
  state.localHistory.push({role:'user',content:prompt},{role:'assistant',content:answer});
+ node.classList.remove('typing');
+ setStatus('Saving conversation…');
  const saved=await api('/api/chat/local-save',{method:'POST',body:JSON.stringify({message:prompt,answer,conversationId:state.conversationId,model:LOCAL_MODEL})});
- state.conversationId=saved.conversationId;loadHistory();
+ state.conversationId=saved.conversationId;loadHistory();node.classList.remove('typing');
 }
 $('#chat-form').addEventListener('submit',async e=>{e.preventDefault();if(state.busy)return;const input=$('#message-input'),message=input.value.trim();if(!message&&!state.attachments.length)return;state.busy=true;$('#send-button').disabled=true;input.value='';input.style.height='auto';const attachments=state.attachments.slice();state.attachments=[];renderAttachments();addMessage('user',message+(attachments.length?'\n📎 '+attachments.map(a=>a.name).join(', '):''));const pending=addMessage('assistant','Generating…');pending.querySelector('.message-content').classList.add('typing');try{await runBrowserChat(message,pending,attachments);}catch(err){pending.querySelector('.message-content').textContent=err.message;pending.querySelector('.message-content').classList.remove('typing');}finally{state.busy=false;$('#send-button').disabled=false;input.focus();}});
 function switchView(view){const chat=view==='chat';$('#chat-view').classList.toggle('hidden',!chat);$('#developer-view').classList.toggle('hidden',view!=='developer');$('#admin-view').classList.toggle('hidden',view!=='admin');$('#page-name').textContent=chat?'AI Chat':view==='admin'?'Admin console':'API & Developers';document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view==='developer')loadKeys();if(view==='admin')loadAdmin();}
