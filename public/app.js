@@ -49,7 +49,7 @@ async function runHostedChat(message, pending, attachments = [], isRegen = false
 }
 $('#chat-form')?.addEventListener('submit', async e => {
   e.preventDefault(); if (state.busy) return;
-  const input = $('#message-input'), message = input.value.trim(); if (!message && !state.attachments.length) return;
+  const input = $('#message-input'), message = input.value.trim(); if (!message && !state.attachments.length) return; try { localStorage.removeItem('fai_draft_' + (state.user?.id || 'guest')); } catch {}
   state.busy = true; $('#send-button').disabled = true; input.value = ''; input.style.height = 'auto';
   const attachments = state.attachments.slice(); state.attachments = []; renderAttachments();
   addMessage('user', message + (attachments.length ? '\n📎 ' + attachments.map(a => a.name).join(', ') : ''));
@@ -138,8 +138,4 @@ document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.ke
     }
   });
 
-  // Clear the local draft only after a message has actually been submitted.
-  $('#chat-form')?.addEventListener('submit', () => {
-    try { localStorage.removeItem(draftKey()); } catch {}
-  });
 })();
