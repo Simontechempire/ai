@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const GROQ_URL = 'https://api.groq.com/openai/v1';
-let configuredModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+let configuredModel = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
 function apiKey() {
   const key = process.env.GROQ_API_KEY;
