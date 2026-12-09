@@ -65,7 +65,7 @@ function validateMessages(messages,res){if(!Array.isArray(messages)||!messages.l
 app.post('/v1/chat/completions',apiKeyAuth,async(req,res)=>{try{const{messages,model,temperature,stream}=req.body||{};if(!validateMessages(messages,res))return;
  if(stream){res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});res.flushHeaders?.();const id='chatcmpl-'+uuid(),created=Math.floor(Date.now()/1000),selected=model||engine.getDefaultModel();let finalUsage={};
  try{for await(const part of engine.streamChat(messages,{model,temperature})){if(part.done){finalUsage=part.usage||{};continue;}res.write('data: '+JSON.stringify({id,object:'chat.completion.chunk',created,model:selected,choices:[{index:0,delta:{content:part.content},finish_reason:null}]})+'\n\n');}
- res.write('data: '+JSON.stringify({id,object:'chat.completion.chunk',created,model:selected,choices:[{index:0,delta:{},finish_reason:'stop'}]})+'\n\n');res.write('data: [DONE]\\n\\n');res.end();recordUsage(req.apiUser.id,'api',selected,finalUsage);
+ res.write('data: '+JSON.stringify({id,object:'chat.completion.chunk',created,model:selected,choices:[{index:0,delta:{},finish_reason:'stop'}]})+'\n\n');res.write('data: [DONE]\n\n');res.end();recordUsage(req.apiUser.id,'api',selected,finalUsage);
  }catch(e){res.write('data: '+JSON.stringify({error:{message:e.message}})+'\n\n');res.end();}return;}
  const result=await engine.chat(messages,{model,temperature});recordUsage(req.apiUser.id,'api',result.model,result.usage);res.json(result);
  }catch(error){safeError(res,error);}});
