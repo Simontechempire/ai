@@ -20,10 +20,33 @@ function getDefaultModel() { return configuredModel; }
 function normalizeMessages(messages) {
   return messages.map(m => ({ role: m.role, content: typeof m.content === 'string' ? m.content : String(m.content ?? '') }));
 }
-function explainError(status, detail) {
-  if (status === 401) return 'Groq rejected the API key. Check GROQ_API_KEY in Render.';
-  if (status === 429) return 'Groq rate or usage limit reached. Check your Groq account limits.';
-  return 'Groq API error (' + status + '): ' + detail;
+function explainError(status, bodyText, headers) {
+  let providerMessage = '';
+  let providerCode = '';
+  try {
+    const payload = JSON.parse(bodyText || '{}');
+    providerMessage = payload.error?.message || payload.message || '';
+    providerCode = payload.error?.code || payload.error?.type || '';
+  } catch {
+    providerMessage = String(bodyText || '').slice(0, 700);
+  }
+  if (status === 401) return 'Groq rejected the API key (401). Check that GROQ_API_KEY is correct in Render. Do not share the key. ' + providerMessage;
+  if (status === 429) {
+    const retry = headers?.get('retry-after');
+    const resetTokens = headers?.get('x-ratelimit-reset-tokens');
+    const resetRequests = headers?.get('x-ratelimit-reset-requests');
+    const details = [];
+    if (retry) details.push('Retry after ' + retry + ' seconds.');
+    if (resetTokens) details.push('Token limit reset: ' + resetTokens + '.');
+    if (resetRequests) details.push('Daily request limit reset: ' + resetRequests + '.');
+    return 'Groq returned HTTP 429 (rate/quota limit). ' +
+      (providerMessage || 'The model or organization has reached a Groq usage limit.') +
+      (providerCode ? ' [' + providerCode + ']' : '') +
+      (details.length ? ' ' + details.join(' ') : ' Check Groq Console → Limits and Usage to see which limit was reached and its reset time.');
+  }
+  if (status === 413) return 'Groq rejected this request because its input is too large for the current token limit. Shorten the conversation or attached text. ' + providerMessage;
+  if (status === 402) return 'Groq reports a billing or payment issue for this account. Check Groq Console → Billing. ' + providerMessage;
+  return 'Groq API error (' + status + '): ' + (providerMessage || String(bodyText || 'Unknown provider error').slice(0, 700));
 }
 async function chat(messages, options = {}) {
   const key = apiKey();
@@ -45,7 +68,7 @@ async function chat(messages, options = {}) {
     if (error.status) throw error;
     throw new Error('Could not connect to Groq: ' + error.message);
   }
-  if (!response.ok) { const status=response.status; const error=new Error(explainError(status,(await response.text()).slice(0,700))); error.status=status===401?502:status; throw error; }
+  if (!response.ok) { const status=response.status; const body=await response.text(); const error=new Error(explainError(status,body,response.headers)); error.status=status===401?502:status; throw error; }
   const data = await response.json();
   return {
     id: data.id || 'chatcmpl-' + crypto.randomUUID(),
@@ -77,7 +100,7 @@ async function *streamChat(messages, options = {}) {
     if (error.status) throw error;
     throw new Error('Could not connect to Groq: ' + error.message);
   }
-  if (!response.ok) { const status=response.status; const error=new Error(explainError(status,(await response.text()).slice(0,700))); error.status=status===401?502:status; throw error; }
+  if (!response.ok) { const status=response.status; const body=await response.text(); const error=new Error(explainError(status,body,response.headers)); error.status=status===401?502:status; throw error; }
   if (!response.body) throw new Error('Groq returned an empty streaming response.');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
