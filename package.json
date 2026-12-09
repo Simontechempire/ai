@@ -9,7 +9,9 @@
     "dev": "node --watch src/server.js",
     "check": "node --check src/server.js && node --check src/engine.js && node --check src/db.js"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^11.8.1",
@@ -19,6 +21,9 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "uuid": "^11.0.5"
+    "uuid": "^11.0.5",
+    "nodemailer": "^6.10.1",
+    "multer": "^1.4.5-lts.2",
+    "pdf-parse": "^1.1.1"
   }
-}
+}\n
