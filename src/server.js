@@ -35,7 +35,64 @@ function safeError(res,error){const message=error.message||'Unexpected server er
 function recordUsage(userId,endpoint,model,usage={}){db.prepare('INSERT INTO usage_events(id,user_id,endpoint,model,prompt_tokens,completion_tokens) VALUES(?,?,?,?,?,?)').run(uuid(),userId,endpoint,model||null,usage.prompt_tokens||0,usage.completion_tokens||0);}
 app.get('/health',async(_req,res)=>res.json({status:'ok',service:'FACELESS AI API',engine:await engine.health()}));
 app.get('/api/status',async(_req,res)=>res.json({name:'FACELESS AI',engine:await engine.health(),capabilities:['chat','streaming','image-input','file-uploads','api-keys','conversation-history']}));
-app.post('/auth/register',async(req,res)=>{const{name,email,password}=req.body||{};const cleanName=String(name||'').trim().slice(0,80);const normalized=String(email||'').trim().toLowerCase();const emailParts=normalized.split('@');const validEmail=emailParts.length===2&&emailParts[0].length>0&&emailParts[1].includes('.')&&!emailParts[1].startsWith('.')&&!emailParts[1].endsWith('.')&&!/\s/.test(normalized);if(!cleanName||!validEmail||typeof password!=='string'||password.length<8)return res.status(400).json({error:{message:'Enter your name, a valid email address, and a password with at least 8 characters.'}});if(db.prepare('SELECT id FROM users WHERE email=?').get(normalized))return res.status(409).json({error:{message:'An account with this email already exists. Sign in instead.'}});try{const hash=await bcrypt.hash(password,12),id=uuid();db.prepare('INSERT INTO users(id,name,email,password_hash) VALUES(?,?,?,?)').run(id,cleanName,normalized,hash);db.prepare('DELETE FROM email_verifications WHERE email=?').run(normalized);const user=db.prepare('SELECT id,name,email,role FROM users WHERE id=?').get(id);return res.status(201).json({token:signToken(user),user});}catch(error){safeError(res,error);}});\napp.post('/auth/verify',async(req,res)=>{const email=String(req.body?.email||'').trim().toLowerCase(),code=String(req.body?.code||'').trim();const row=db.prepare('SELECT * FROM email_verifications WHERE email=?').get(email);if(!row||row.expires_at<Date.now()||row.attempts>=5)return res.status(400).json({error:{message:'Code expired or unavailable. Register again to receive a new code.'}});const hash=crypto.createHash('sha256').update(code).digest('hex');if(!/^\\d{6}$/.test(code)||hash!==row.code_hash){db.prepare('UPDATE email_verifications SET attempts=attempts+1 WHERE email=?').run(email);return res.status(400).json({error:{message:'Incorrect verification code.'}});}try{const id=uuid();db.prepare('INSERT INTO users(id,name,email,password_hash) VALUES(?,?,?,?)').run(id,row.name,email,row.password_hash);db.prepare('DELETE FROM email_verifications WHERE email=?').run(email);const user=db.prepare('SELECT id,name,email,role FROM users WHERE id=?').get(id);res.status(201).json({token:signToken(user),user});}catch(error){safeError(res,error);}});
+app.post('/auth/register', async (req, res) => {
+  const { name, email, password } = req.body || {};
+  const cleanName = String(name || '').trim().slice(0, 80);
+  const normalized = String(email || '').trim().toLowerCase();
+  const emailParts = normalized.split('@');
+  const validEmail = emailParts.length === 2 &&
+    emailParts[0].length > 0 &&
+    emailParts[1].includes('.') &&
+    !emailParts[1].startsWith('.') &&
+    !emailParts[1].endsWith('.') &&
+    !/[\\s]/.test(normalized);
+
+  if (!cleanName || !validEmail || typeof password !== 'string' || password.length < 8) {
+    return res.status(400).json({ error: { message: 'Enter your name, a valid email address, and a password with at least 8 characters.' } });
+  }
+
+  if (db.prepare('SELECT id FROM users WHERE email=?').get(normalized)) {
+    return res.status(409).json({ error: { message: 'An account with this email already exists. Sign in instead.' } });
+  }
+
+  try {
+    const hash = await bcrypt.hash(password, 12);
+    const id = uuid();
+    db.prepare('INSERT INTO users(id,name,email,password_hash) VALUES(?,?,?,?)').run(id, cleanName, normalized, hash);
+    db.prepare('DELETE FROM email_verifications WHERE email=?').run(normalized);
+    const user = db.prepare('SELECT id,name,email,role FROM users WHERE id=?').get(id);
+    return res.status(201).json({ token: signToken(user), user });
+  } catch (error) {
+    return safeError(res, error);
+  }
+});
+
+// Legacy verification endpoint retained for accounts created by older signup flows.
+app.post('/auth/verify', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const code = String(req.body?.code || '').trim();
+  const row = db.prepare('SELECT * FROM email_verifications WHERE email=?').get(email);
+
+  if (!row || row.expires_at < Date.now() || row.attempts >= 5) {
+    return res.status(400).json({ error: { message: 'Code expired or unavailable. Register again to receive a new code.' } });
+  }
+
+  const hash = crypto.createHash('sha256').update(code).digest('hex');
+  if (!/^[0-9]{6}$/.test(code) || hash !== row.code_hash) {
+    db.prepare('UPDATE email_verifications SET attempts=attempts+1 WHERE email=?').run(email);
+    return res.status(400).json({ error: { message: 'Incorrect verification code.' } });
+  }
+
+  try {
+    const id = uuid();
+    db.prepare('INSERT INTO users(id,name,email,password_hash) VALUES(?,?,?,?)').run(id, row.name, email, row.password_hash);
+    db.prepare('DELETE FROM email_verifications WHERE email=?').run(email);
+    const user = db.prepare('SELECT id,name,email,role FROM users WHERE id=?').get(id);
+    return res.status(201).json({ token: signToken(user), user });
+  } catch (error) {
+    return safeError(res, error);
+  }
+});
 app.post('/auth/login',async(req,res)=>{const{email,password}=req.body||{},row=db.prepare('SELECT * FROM users WHERE email=?').get(String(email||'').trim().toLowerCase());if(!row||!(await bcrypt.compare(String(password||''),row.password_hash)))return res.status(401).json({error:{message:'Incorrect email or password.'}});const user={id:row.id,name:row.name,email:row.email,role:row.role};res.json({token:signToken(user),user});});
 app.get('/auth/me',auth,(req,res)=>res.json({user:req.user}));
 app.post('/api/files',auth,upload.array('files',5),async(req,res)=>{try{const files=[];for(const f of(req.files||[])){let text='';if(f.mimetype==='application/pdf'){const parsed=await pdfParse(f.buffer);text=parsed.text.slice(0,50000);}else if(f.mimetype.startsWith('text/'))text=f.buffer.toString('utf8').slice(0,50000);files.push({name:f.originalname,type:f.mimetype,size:f.size,data:f.mimetype.startsWith('image/')?f.buffer.toString('base64'):undefined,text:text||undefined,notice:f.mimetype.startsWith('video/')?'Video attached; this model server does not currently interpret video content.':undefined});}res.json({files});}catch(error){safeError(res,error);}});
