@@ -116,17 +116,7 @@ document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.ke
     }
   };
 
-  // Keep the theme choice between visits.
-  const savedTheme = (() => { try { return localStorage.getItem('fai_theme') || 'dark'; } catch { return 'dark'; } })();
-  document.documentElement.setAttribute('data-theme', savedTheme);
-  document.addEventListener('click', event => {
-    if (!event.target.closest('#theme-toggle')) return;
-    const current = document.documentElement.getAttribute('data-theme') || 'dark';
-    const next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    try { localStorage.setItem('fai_theme', next); } catch {}
-    toast(next === 'dark' ? 'Dark theme enabled' : 'Light theme enabled');
-  });
+  // Theme is controlled by the existing persistent theme handler in index.html.
 
   // Useful desktop and mobile keyboard shortcuts.
   document.addEventListener('keydown', event => {
