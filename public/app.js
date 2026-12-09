@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const state={token:localStorage.getItem('fai_token'),user:null,conversationId:null,tab:'login',busy:false,pendingEmail:null,attachments:[],localHistory:[]};
 let browserEngine=null, browserEnginePromise=null;
-const LOCAL_MODEL='Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
+const LOCAL_MODEL='Llama-3.2-1B-Instruct-q4f16_1-MLC';
 const api=async(url,options={})=>{const response=await fetch(url,{...options,headers:{'content-type':'application/json',...(state.token?{authorization:'Bearer '+state.token}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error?.message||'Request failed');return data;};
 function toast(message){const el=$('#toast');el.textContent=message;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2800);}
 function showAuth(){$('#auth-screen').classList.remove('hidden');$('#app').classList.add('hidden');}
@@ -15,9 +15,14 @@ async function ensureBrowserEngine(){
  if(browserEngine)return browserEngine;
  if(browserEnginePromise)return browserEnginePromise;
  browserEnginePromise=(async()=>{
-  if(!navigator.gpu)throw new Error('WebGPU is not available in this browser or device. Try a recent Chrome or Edge browser on a WebGPU-capable device.');
+  if(!navigator.gpu)throw new Error('This device/browser does not provide WebGPU, which is required for private on-device AI. Try the latest Chrome on a supported computer or WebGPU-capable Android device.');
+  $('#engine-label').textContent='Checking device graphics…';
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter)throw new Error('WebGPU is present but no compatible graphics adapter was found on this device.');
   $('#engine-label').textContent='Loading AI runtime…';
   const webllm=await import('https://esm.run/@mlc-ai/web-llm');
+  const supported=webllm.prebuiltAppConfig?.model_list?.some(model=>model.model_id===LOCAL_MODEL);
+  if(!supported)throw new Error('The selected AI model is not available in the loaded WebLLM model catalog. Refresh the page and try again.');
   browserEngine=await webllm.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:progress=>{
    const pct=progress.progress!=null?Math.round(progress.progress*100):0;
    $('#engine-label').textContent=progress.text||('Downloading AI model… '+pct+'%');
