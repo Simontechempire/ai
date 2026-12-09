@@ -1,1 +1,84 @@
-# ai
+# FACELESS AI
+
+A self-hosted AI chat platform with its own REST API. The application does **not** call Groq, OpenAI, Gemini, or another hosted inference provider. It sends inference requests to an Ollama server that you run and control.
+
+## What is included
+
+- Responsive dark AI chat dashboard
+- Email/password registration and login
+- SQLite-backed conversations and message history
+- Per-user API key creation and revocation (keys are shown only once)
+- OpenAI-style `POST /v1/chat/completions` endpoint
+- `GET /v1/models` and `GET /v1/health`
+- Local inference through Ollama
+- Docker Compose deployment with persistent model and app volumes
+
+## Run with Docker
+
+Requirements: Docker Engine with Compose plugin. A machine with enough RAM/VRAM for your selected model is required.
+
+1. Copy `.env.example` to `.env`.
+2. Set a long random `JWT_SECRET` and a strong `ADMIN_PASSWORD`.
+3. Run:
+
+```bash
+docker compose up -d --build
+docker compose exec ollama ollama pull llama3.2:3b
+```
+
+4. Open `http://localhost:3000`.
+5. Sign in with the configured `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+
+The first model download can be large and takes time. Select a model that fits your server memory. The default `llama3.2:3b` is a small starting point, not a claim that the model was trained by this project.
+
+## Run without Docker
+
+Install Node.js 20+ and Ollama. Start Ollama, then pull a model:
+
+```bash
+ollama pull llama3.2:3b
+cp .env.example .env
+npm install
+npm start
+```
+
+Set `OLLAMA_URL` to the reachable Ollama address. The app listens on port 3000 by default.
+
+## API usage
+
+Create an API key in **API & Developers** in the dashboard. The raw key is displayed once.
+
+```bash
+curl http://localhost:3000/v1/chat/completions \
+  -H "Authorization: Bearer fai_YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "llama3.2:3b",
+    "messages": [{"role":"user","content":"Hello, FACELESS AI"}]
+  }'
+```
+
+Other endpoints:
+- `GET /v1/models` — installed local models (API key required)
+- `GET /v1/health` — inference health (API key required)
+- `GET /health` — public app health check
+- `POST /auth/register`, `POST /auth/login` — account auth
+- `POST /api/chat` — dashboard chat (session token required)
+
+## Important architecture note
+
+FACELESS AI owns the application server, user system, API routes, API-key system, database, and inference deployment. The initial language model is an existing open-weight model executed on infrastructure you control. It is **not** a foundation model trained from scratch. Training a genuinely new model requires a separate dataset, tokenizer/model design, GPU compute, training pipeline, evaluation and safety work.
+
+## Production checklist
+
+- Set `NODE_ENV=production`, a unique `JWT_SECRET` (32+ characters), and a strong admin password.
+- Use HTTPS behind a reverse proxy.
+- Restrict network access to the Ollama port; do not expose port 11434 publicly.
+- Back up the persistent `data` and model volumes.
+- Choose a model whose memory requirements fit your host.
+- Add email verification, password reset, audit logs, usage quotas and billing before opening public registration at scale.
+- Do not deploy a public instance with development secrets.
+
+## Current limitations
+
+Streaming responses, file uploads, embeddings, billing, password reset, email verification and fine-tuning are not implemented in this first foundation. The API and UI must be deployed alongside an accessible Ollama inference server for real AI responses.

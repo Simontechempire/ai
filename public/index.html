@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101116"><meta name="description" content="FACELESS AI — your self-hosted intelligence platform.">
+  <title>FACELESS AI</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-mark">✳</div><div class="eyebrow">INDEPENDENT INTELLIGENCE</div>
+      <h1>FACELESS <span>AI</span></h1><p class="muted">Your ideas. Your intelligence. Your AI.</p>
+      <div class="auth-tabs"><button class="tab active" data-tab="login">Sign in</button><button class="tab" data-tab="register">Create account</button></div>
+      <form id="auth-form">
+        <div id="name-wrap" class="field hidden"><label>Your name</label><input name="name" placeholder="Your name" autocomplete="name"></div>
+        <div class="field"><label>Email address</label><input name="email" type="email" placeholder="you@example.com" required autocomplete="email"></div>
+        <div class="field"><label>Password</label><input name="password" type="password" placeholder="At least 8 characters" required minlength="8" autocomplete="current-password"></div>
+        <button class="primary full" type="submit" id="auth-submit">Sign in <span>↗</span></button><p id="auth-error" class="error"></p>
+      </form><p class="tiny muted">Accounts are stored securely on this server.</p>
+    </div>
+  </div>
+  <div id="app" class="app hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-brand"><div class="brand-mark small">✳</div><div><b>FACELESS AI</b><small>PERSONAL WORKSPACE</small></div><button id="close-sidebar" class="icon-btn mobile-only">×</button></div>
+      <button id="new-chat" class="new-chat"><span>＋</span> New conversation <kbd>⌘ K</kbd></button>
+      <div class="side-label">WORKSPACE</div>
+      <button class="nav-item active" data-view="chat"><span>◈</span> AI Chat</button>
+      <button class="nav-item" data-view="developer"><span>⌘</span> API & Developers</button>
+      <div class="history-head"><span class="side-label">RECENT CHATS</span><span class="muted tiny">HISTORY</span></div>
+      <div id="history" class="history-list"><div class="empty-history">Your conversations will appear here.</div></div>
+      <div class="sidebar-bottom"><div class="engine-pill"><i id="engine-dot"></i><span id="engine-label">Checking AI engine…</span></div>
+        <button id="profile-button" class="profile"><div class="avatar" id="avatar">F</div><div class="profile-info"><b id="user-name">Account</b><small id="user-email">—</small></div><span>⋯</span></button>
+        <div id="profile-menu" class="profile-menu hidden"><button id="logout">↪ Sign out</button></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><button id="open-sidebar" class="icon-btn mobile-only">☰</button><div class="crumb">Workspace <span>/</span> <b id="page-name">AI Chat</b></div><div class="top-actions"><span class="model-tag"><i></i><span id="model-name">Local model</span></span><button id="theme-toggle" class="icon-btn" title="Toggle theme">◐</button></div></header>
+      <section id="chat-view" class="chat-view">
+        <div id="welcome" class="welcome"><div class="hero-orb"><span>✳</span></div><div class="eyebrow">A NEW KIND OF INTELLIGENCE</div><h2>What can I help<br>you <em>create</em> today?</h2><p>Your own AI workspace, powered by a model running on your infrastructure.</p>
+          <div class="suggestions"><button data-prompt="Help me build a modern web application."><span>⌘</span><b>Build something</b><small>Plan and write code</small></button><button data-prompt="Explain a complex topic in simple terms."><span>◉</span><b>Learn something</b><small>Understand new ideas</small></button><button data-prompt="Help me brainstorm creative business ideas."><span>✧</span><b>Explore ideas</b><small>Think beyond the obvious</small></button><button data-prompt="Help me write a clear professional document."><span>▤</span><b>Write anything</b><small>Turn thoughts into words</small></button></div>
+        </div>
+        <div id="messages" class="messages hidden"></div>
+        <div class="composer-wrap"><form id="chat-form" class="composer"><textarea id="message-input" rows="1" placeholder="Message FACELESS AI…" required></textarea><div class="composer-bottom"><span>↵ Enter to send · Shift + Enter for new line</span><button class="send-btn" id="send-button" type="submit" aria-label="Send message">↑</button></div></form><div class="disclaimer">FACELESS AI can make mistakes. Verify important information.</div></div>
+      </section>
+      <section id="developer-view" class="developer-view hidden"><div class="dev-heading"><div class="eyebrow">BUILD WITH FACELESS</div><h2>Your AI.<br><em>Your applications.</em></h2><p>Generate API keys and connect your software to the model hosted on your infrastructure.</p></div>
+        <div class="dev-grid"><div class="panel api-panel"><div class="panel-title"><div><span class="panel-icon">⌘</span><b>API keys</b></div><button id="create-key" class="primary">＋ Create key</button></div><p class="muted small">Keys grant access to your FACELESS AI API. Keep them private.</p><div id="keys-list" class="keys-list"><p class="muted small">Loading keys…</p></div></div>
+        <div class="panel"><div class="panel-title"><b>Quick start</b><span class="badge">REST API</span></div><p class="muted small">OpenAI-style chat completions format, served by your own backend.</p><pre><code>POST /v1/chat/completions
+Authorization: Bearer fai_YOUR_KEY
+Content-Type: application/json
+
+{
+  "model": "llama3.2:3b",
+  "messages": [
+    {"role":"user","content":"Hello!"}
+  ]
+}</code></pre><button class="copy-btn" id="copy-example">Copy example</button></div></div>
+        <div class="panel endpoint-panel"><b>Available endpoints</b><div class="endpoint"><code>POST</code><span>/v1/chat/completions</span><small>Generate a response</small></div><div class="endpoint"><code>GET</code><span>/v1/models</span><small>List installed models</small></div><div class="endpoint"><code>GET</code><span>/v1/health</span><small>Check inference engine</small></div></div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div><script src="/app.js"></script>
+</body></html>
