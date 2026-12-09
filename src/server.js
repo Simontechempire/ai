@@ -38,12 +38,13 @@ app.post('/auth/register', async (req, res) => {
   const cleanName = String(name || '').trim().slice(0, 80);
   const normalized = String(email || '').trim().toLowerCase();
   const emailParts = normalized.split('@');
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized);
-    emailParts[0].length > 0 &&
-    emailParts[1].includes('.') &&
-    !emailParts[1].startsWith('.') &&
-    !emailParts[1].endsWith('.') &&
-    !/[\\s]/.test(normalized);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)
+    && emailParts.length === 2
+    && emailParts[0].length > 0
+    && emailParts[1].includes('.')
+    && !emailParts[1].startsWith('.')
+    && !emailParts[1].endsWith('.')
+    && !/\s/.test(normalized);
 
   if (!cleanName || !validEmail || typeof password !== 'string' || password.length < 8) {
     return res.status(400).json({ error: { message: 'Enter your name, a valid email address, and a password with at least 8 characters.' } });
@@ -91,7 +92,23 @@ app.post('/auth/verify', async (req, res) => {
     return safeError(res, error);
   }
 });
-app.post('/auth/login',async(req,res)=>{const{email,password}=req.body||{},row=db.prepare('SELECT * FROM users WHERE email=?').get(String(email||'').trim().toLowerCase());if(!row||!(await bcrypt.compare(String(password||''),row.password_hash)))return res.status(401).json({error:{message:'Incorrect email or password.'}});const user={id:row.id,name:row.name,email:row.email,role:row.role};res.json({token:signToken(user),user});});
+app.post('/auth/login', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = req.body?.password;
+  if (!email || typeof password !== 'string' || !password) {
+    return res.status(400).json({ error: { message: 'Enter your email address and password.' } });
+  }
+  try {
+    const row = db.prepare('SELECT * FROM users WHERE email=?').get(email);
+    if (!row || !(await bcrypt.compare(password, row.password_hash))) {
+      return res.status(401).json({ error: { message: 'Incorrect email or password.' } });
+    }
+    const user = { id: row.id, name: row.name, email: row.email, role: row.role };
+    return res.json({ token: signToken(user), user });
+  } catch (error) {
+    return safeError(res, error);
+  }
+});
 app.get('/auth/me',auth,(req,res)=>res.json({user:req.user}));
 app.post('/api/files',auth,upload.array('files',5),async(req,res)=>{try{const files=[];for(const f of(req.files||[])){let text='';if(f.mimetype==='application/pdf'){const parsed=await pdfParse(f.buffer);text=parsed.text.slice(0,50000);}else if(f.mimetype.startsWith('text/'))text=f.buffer.toString('utf8').slice(0,50000);files.push({name:f.originalname,type:f.mimetype,size:f.size,data:f.mimetype.startsWith('image/')?f.buffer.toString('base64'):undefined,text:text||undefined,notice:f.mimetype.startsWith('video/')?'Video attached; this model server does not currently interpret video content.':undefined});}res.json({files});}catch(error){safeError(res,error);}});
 app.get('/api/conversations',auth,(req,res)=>res.json({conversations:db.prepare('SELECT id,title,created_at,updated_at FROM conversations WHERE user_id=? ORDER BY updated_at DESC LIMIT 100').all(req.user.id)}));
