@@ -77,7 +77,7 @@ async function *streamChat(messages, options = {}) {
     if (error.status) throw error;
     throw new Error('Could not connect to Groq: ' + error.message);
   }
-  if (!response.ok) throw new Error(explainError(response.status, (await response.text()).slice(0, 700)));
+  if (!response.ok) { const status=response.status; const error=new Error(explainError(status,(await response.text()).slice(0,700))); error.status=status===401?502:status; throw error; }
   if (!response.body) throw new Error('Groq returned an empty streaming response.');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
