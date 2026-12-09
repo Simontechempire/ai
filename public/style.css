@@ -149,3 +149,151 @@ html[data-theme="light"] .badge{background:#efeaff;color:#5b3fc0}
 #auth-error{display:block;min-height:18px;margin:12px 0 0;line-height:1.5;overflow-wrap:anywhere}
 #auth-error:empty{min-height:0;margin:0}
 @media(max-width:480px){.auth-screen{padding:16px}.auth-card{width:100%;padding:28px 20px;border-radius:20px}.auth-tabs{margin:20px 0}.primary.full{min-height:46px}}
+
+
+/* ===== FACELESS AI — 2026 visual system upgrade ===== */
+:root{
+  color-scheme:dark;
+  --radius-sm:9px;--radius-md:14px;--radius-lg:20px;
+  --focus:0 0 0 3px #b99bff2b;
+  --surface-glass:rgba(20,22,34,.82);
+}
+html{scroll-behavior:smooth;scrollbar-color:#51446d transparent;scrollbar-width:thin}
+body{letter-spacing:.005em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:#9b7be866;color:#fff}
+:focus-visible{outline:2px solid var(--purple);outline-offset:3px}
+button{ -webkit-tap-highlight-color:transparent;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease,opacity .18s ease}
+button:disabled{cursor:not-allowed;opacity:.55;transform:none!important}
+input,textarea{accent-color:var(--purple)}
+.sidebar{height:100dvh;position:sticky;top:0;overflow:hidden}
+.history-list{min-height:80px;overscroll-behavior:contain;scrollbar-width:thin}
+.history-item{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.main{min-height:100dvh}
+.topbar{flex-shrink:0}
+.crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.model-tag{max-width:min(38vw,260px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.welcome{animation:welcome-enter .55s cubic-bezier(.2,.8,.2,1) both}
+.welcome h2{line-height:1.08;text-wrap:balance}
+.welcome>p,.dev-heading>p{text-wrap:pretty}
+.suggestions{grid-template-columns:repeat(4,minmax(0,1fr))}
+.suggestions button{position:relative;overflow:hidden;text-align:left}
+.suggestions button:focus-visible{outline-offset:2px}
+.suggestions button span{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#b99bff15}
+.suggestions button b{line-height:1.45}
+.composer-wrap{position:relative;z-index:2}
+.composer{transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+.composer textarea{display:block;min-height:38px;max-height:220px;scrollbar-width:thin}
+.composer-bottom{min-height:38px;gap:10px}
+.composer-bottom>span:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.send-btn{flex-shrink:0;display:grid;place-items:center}
+.attach-btn:hover{border-color:var(--purple);background:#302942}
+.attachment-chip{max-width:100%;overflow-wrap:anywhere}
+.messages{overscroll-behavior:contain;scrollbar-width:thin;scroll-behavior:smooth}
+.message-body{min-width:0;max-width:100%}
+.message-content{min-width:0}
+.message-content a{color:#c5a8ff;text-decoration:underline;text-underline-offset:3px}
+.message-content blockquote{margin:10px 0;padding:8px 13px;border-left:3px solid var(--purple);background:#b99bff0d;color:#c8c4d5;border-radius:0 8px 8px 0}
+.message-content table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;font-size:12px}
+.message-content th,.message-content td{padding:8px 10px;border:1px solid var(--line);text-align:left}
+.message-content img{max-width:100%;height:auto;border-radius:10px}
+.message-actions{flex-wrap:wrap}
+.panel{overflow:hidden}
+.panel-title{gap:12px;flex-wrap:wrap}
+.endpoint{min-width:0;flex-wrap:wrap}
+.endpoint span{overflow-wrap:anywhere}
+pre{max-width:100%;tab-size:2}
+.admin-table td{vertical-align:middle}
+.table-wrap{border-radius:10px;scrollbar-width:thin}
+.toast{max-width:calc(100vw - 32px);text-align:center;overflow-wrap:anywhere}
+.profile-menu{z-index:10;box-shadow:0 14px 40px #0006}
+.icon-btn{width:38px;height:38px;display:inline-grid;place-items:center;border-radius:10px}
+.icon-btn:hover{background:#ffffff0d;color:var(--text)}
+.new-chat:focus-visible,.nav-item:focus-visible,.history-item:focus-visible{outline-offset:1px}
+kbd{font:500 10px ui-monospace,SFMono-Regular,Menlo,monospace;background:#ffffff0b;border:1px solid var(--line);border-radius:5px;padding:3px 6px;color:var(--muted)}
+.shortcut-help{line-height:1.8}
+.shortcut-help summary{list-style:none}
+.shortcut-help summary::-webkit-details-marker{display:none}
+.shortcut-help summary:after{content:"＋";margin-left:7px;color:var(--purple)}
+.shortcut-help[open] summary:after{content:"−"}
+/* Clear, consistent scrollbars */
+*{scrollbar-width:thin;scrollbar-color:#51446d transparent}
+*::-webkit-scrollbar{width:7px;height:7px}
+*::-webkit-scrollbar-thumb{background:#51446d88;border-radius:20px}
+*::-webkit-scrollbar-track{background:transparent}
+/* Light theme surfaces and readable controls */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="light"] ::selection{background:#8062d755;color:#17141f}
+html[data-theme="light"] .message-content a{color:#6043bd}
+html[data-theme="light"] .message-content blockquote{background:#6d4fd00c;color:#514d60}
+html[data-theme="light"] .message-content th,html[data-theme="light"] .message-content td{border-color:#e2def0}
+html[data-theme="light"] .suggestions button span{background:#6d4fd012}
+html[data-theme="light"] .icon-btn:hover{background:#17141f0a;color:#17141f}
+html[data-theme="light"] kbd{background:#17141f08;border-color:#e2def0;color:#6b6a7a}
+html[data-theme="light"] .message-copy:hover{background:#f0eef8}
+html[data-theme="light"] .message-content pre code{color:#e8e2ff}
+html[data-theme="light"] .stop-btn{background:#fff1f1;color:#a83242;border-color:#f0c7cb}
+html[data-theme="light"] .attach-btn{background:#f7f4ff}
+html[data-theme="light"] .admin-table th{background:#faf9fd}
+html[data-theme="light"] .profile-menu{box-shadow:0 14px 40px #0001}
+@keyframes welcome-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+/* Tablet and phone layout */
+@media(max-width:1100px){
+  .sidebar{width:245px}
+  .topbar{padding-inline:22px}
+  .suggestions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:850px){
+  .sidebar{height:100dvh;position:fixed;z-index:30;inset:0 auto 0 0;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  .main{width:100%;min-height:100dvh}
+  .topbar{padding-left:12px;padding-right:12px;gap:10px}
+  .top-actions{gap:7px}
+  .chat-view{min-height:calc(100dvh - 60px);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .welcome{width:min(100%,650px)}
+  .messages{flex:1;min-height:120px}
+  .composer-wrap{width:100%}
+  .developer-view{width:100%;overflow:hidden}
+  .admin-table{font-size:10px}
+}
+@media(max-width:520px){
+  .topbar{height:56px}
+  .crumb{font-size:11px}
+  .crumb span{padding:0 5px}
+  .model-tag{max-width:130px;padding:6px 8px;font-size:9px}
+  .chat-view{min-height:calc(100dvh - 56px);padding:10px 10px max(10px,env(safe-area-inset-bottom))}
+  .welcome{padding:16px 0 8px}
+  .hero-orb{width:60px;height:60px;margin-bottom:18px}
+  .welcome h2{font-size:clamp(34px,9vw,43px);letter-spacing:-1.8px}
+  .welcome>p{max-width:330px}
+  .suggestions{margin-top:22px;gap:8px}
+  .suggestions button{min-height:100px;padding:12px}
+  .suggestions button span{margin-bottom:8px}
+  .composer{border-radius:17px;padding:12px}
+  .composer textarea{font-size:14px;max-height:160px}
+  .messages{padding:4px 0 18px}
+  .message{margin:17px 0}
+  .message-content{font-size:13px;line-height:1.7}
+  .developer-view{padding:25px 12px}
+  .dev-heading h2{font-size:36px}
+  .panel{padding:14px}
+  .stats-grid{gap:8px}
+  .stat-card{padding:13px}
+  .stat-card b{font-size:21px}
+  .toast{bottom:max(16px,env(safe-area-inset-bottom))}
+}
+@media(max-width:360px){
+  .suggestions{grid-template-columns:1fr}
+  .suggestions button{min-height:76px}
+  .suggestions button span{float:left;margin:0 10px 0 0}
+  .model-tag{display:none}
+  .composer-bottom{align-items:flex-end}
+  .dev-heading h2{font-size:32px}
+}
+@media(hover:none){
+  .history-del{opacity:1}
+  .message-actions{opacity:1}
+  .suggestions button:hover,.stat-card:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .welcome,.message{animation:none}
+}
