@@ -45,7 +45,7 @@ async function chat(messages, options = {}) {
     if (error.status) throw error;
     throw new Error('Could not connect to Groq: ' + error.message);
   }
-  if (!response.ok) throw new Error(explainError(response.status, (await response.text()).slice(0, 700)));
+  if (!response.ok) { const status=response.status; const error=new Error(explainError(status,(await response.text()).slice(0,700))); error.status=status===401?502:status; throw error; }
   const data = await response.json();
   return {
     id: data.id || 'chatcmpl-' + crypto.randomUUID(),
