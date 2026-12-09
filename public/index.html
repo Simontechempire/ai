@@ -28,6 +28,7 @@
       <div class="side-label">WORKSPACE</div>
       <button class="nav-item active" data-view="chat"><span>◈</span> AI Chat</button>
       <button class="nav-item" data-view="developer"><span>⌘</span> API & Developers</button>
+      <button class="nav-item admin-only hidden" data-view="admin"><span>▦</span> Admin console</button>
       <div class="history-head"><span class="side-label">RECENT CHATS</span><span class="muted tiny">HISTORY</span></div>
       <div id="history" class="history-list"><div class="empty-history">Your conversations will appear here.</div></div>
       <div class="sidebar-bottom"><div class="engine-pill"><i id="engine-dot"></i><span id="engine-label">Checking AI engine…</span></div>
@@ -57,6 +58,16 @@ Content-Type: application/json
   ]
 }</code></pre><button class="copy-btn" id="copy-example">Copy example</button></div></div>
         <div class="panel endpoint-panel"><b>Available endpoints</b><div class="endpoint"><code>POST</code><span>/v1/chat/completions</span><small>Generate a response</small></div><div class="endpoint"><code>GET</code><span>/v1/models</span><small>List installed models</small></div><div class="endpoint"><code>GET</code><span>/v1/health</span><small>Check inference engine</small></div></div>
+      </section>
+      <section id="admin-view" class="developer-view hidden">
+        <div class="dev-heading"><div class="eyebrow">PLATFORM CONTROL CENTER</div><h2>Command<br><em>your AI.</em></h2><p>Manage accounts, inspect platform activity and control the models running on your own inference server.</p></div>
+        <div class="stats-grid" id="admin-stats"><div class="stat-card"><small>USERS</small><b>—</b></div><div class="stat-card"><small>CHATS</small><b>—</b></div><div class="stat-card"><small>API REQUESTS</small><b>—</b></div><div class="stat-card"><small>TOKENS USED</small><b>—</b></div></div>
+        <div class="admin-grid">
+          <div class="panel"><div class="panel-title"><b>Model manager</b><span class="badge" id="admin-engine-status">Checking engine</span></div><p class="muted small">Download models directly to your Ollama server. Downloads may be several GB.</p><div class="model-controls"><input id="model-pull-name" placeholder="e.g. llama3.2:3b"><button class="primary" id="pull-model">Download model</button></div><div id="model-progress" class="muted small"></div><div id="models-list" class="model-list">Loading models…</div></div>
+          <div class="panel"><div class="panel-title"><b>Usage · last 7 days</b><span class="badge">Analytics</span></div><div id="usage-chart" class="usage-chart"></div></div>
+        </div>
+        <div class="panel"><div class="panel-title"><b>User management</b><span class="badge">Administrator</span></div><div class="table-wrap"><table class="admin-table"><thead><tr><th>User</th><th>Role</th><th>Chats</th><th>Keys</th><th>Joined</th><th>Actions</th></tr></thead><tbody id="admin-users"><tr><td colspan="6">Loading users…</td></tr></tbody></table></div></div>
+        <div class="panel"><div class="panel-title"><b>Recent API activity</b><span class="badge">Latest 200</span></div><div class="table-wrap"><table class="admin-table"><thead><tr><th>User</th><th>Endpoint</th><th>Model</th><th>Tokens</th><th>Date</th></tr></thead><tbody id="admin-usage"><tr><td colspan="5">Loading activity…</td></tr></tbody></table></div></div>
       </section>
     </main>
   </div>

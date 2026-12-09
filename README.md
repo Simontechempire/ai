@@ -82,3 +82,23 @@ FACELESS AI owns the application server, user system, API routes, API-key system
 ## Current limitations
 
 Streaming responses, file uploads, embeddings, billing, password reset, email verification and fine-tuning are not implemented in this first foundation. The API and UI must be deployed alongside an accessible Ollama inference server for real AI responses.
+
+
+## Admin console, analytics and model management
+
+Set `ADMIN_EMAIL` and a strong `ADMIN_PASSWORD` before first start. The server creates the administrator account if it does not already exist. Sign in with that account; the **Admin console** navigation is only shown to accounts with the admin role.
+
+The admin console includes:
+- User counts, conversations, API request and token totals
+- Request activity grouped by day for the last seven days
+- User listing, role changes and account deletion
+- Recent usage events
+- Ollama model listing, model download progress, default model selection and model deletion
+
+The model manager talks directly to the configured Ollama server. Ensure that only the application server can reach the Ollama management port; never expose Ollama's port to the public internet.
+
+## Streaming
+
+The dashboard uses `POST /api/chat/stream` and receives Server-Sent Events. API clients can set `"stream": true` in `POST /v1/chat/completions` to receive OpenAI-style streaming chunks and a final `[DONE]` event.
+
+Usage analytics are collected from completed model requests. Historical requests made before this usage table was introduced are not backfilled.
