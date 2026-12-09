@@ -31,3 +31,49 @@ body{background:radial-gradient(ellipse at 75% -20%,#38275b44,transparent 42%),v
 @keyframes message-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes soft-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+
+/* FACELESS AI — refined chat workspace and responsive controls */
+:root{--bg:#0b0c12;--panel:#131520;--panel2:#1a1c29;--line:#292c3b;--input:#141622;--purple:#c5a8ff;--muted:#9a9daf}
+body{background:radial-gradient(ellipse at 80% -18%,#60458b35,transparent 42%),radial-gradient(ellipse at 0% 100%,#243d5530,transparent 38%),var(--bg)}
+.sidebar{background:rgba(15,17,26,.94);border-color:#292b39;backdrop-filter:blur(24px)}
+.topbar{background:rgba(11,12,18,.72);backdrop-filter:blur(20px);position:sticky;top:0;z-index:4}
+.new-chat{background:linear-gradient(110deg,#29213b,#202332);border-color:#57446f;transition:.2s}
+.new-chat:hover{border-color:#a88be4;transform:translateY(-1px)}
+.nav-item{transition:background .18s,color .18s}
+.chat-view{padding-top:clamp(18px,3vh,34px)}
+.welcome{max-width:820px}
+.hero-orb{width:74px;height:74px;border-radius:25px;background:linear-gradient(145deg,#3b2c58,#1b2030);border-color:#66508a}
+.welcome h2{letter-spacing:-2.5px}
+.welcome>p{font-size:14px}
+.suggestions{gap:12px}
+.suggestions button{background:linear-gradient(145deg,#171a27,#12141e);border-color:#2b2e40;min-height:122px;padding:17px;border-radius:16px}
+.suggestions button:hover{background:linear-gradient(145deg,#242039,#171c2b);border-color:#8d73bc;transform:translateY(-3px)}
+.composer-wrap{width:min(840px,100%)}
+.composer{background:rgba(19,21,32,.96);border:1px solid #3a3d52;border-radius:21px;padding:17px 18px 12px;box-shadow:0 18px 65px #0007,0 0 0 1px #ffffff05 inset}
+.composer:focus-within{border-color:#9276c8;box-shadow:0 0 0 4px #b99bff13,0 18px 65px #0007}
+.composer textarea{font-size:15px;min-height:34px}
+.send-btn{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#d9c6ff,#a98be9)}
+.messages{width:min(840px,100%);padding:12px 5px 34px}
+.message{gap:14px;margin:25px 0;animation:message-in .25s ease both}
+.message .msg-avatar{width:32px;height:32px;border-radius:11px;box-shadow:0 4px 14px #0003}
+.message-body{min-width:0;flex:1}
+.message .role{font-size:10px;letter-spacing:.55px;font-weight:700;color:#b7b2c8;margin:1px 0 7px}
+.message-content{font-size:14px;line-height:1.78;color:#eeedf5;white-space:pre-wrap;overflow-wrap:anywhere;padding:0}
+.message.user .message-content{display:inline-block;background:#1b2030;border:1px solid #30384d;border-radius:15px 15px 5px 15px;padding:11px 14px;max-width:min(100%,680px)}
+.message.assistant .message-content{padding:1px 0 0}
+.message-actions{display:flex;gap:8px;margin-top:10px;opacity:.75;transition:opacity .2s}
+.message:hover .message-actions{opacity:1}
+.message-copy{border:1px solid transparent;background:transparent;color:#9b9eaf;border-radius:8px;padding:5px 9px;font-size:10px;transition:.18s}
+.message-copy:hover{color:#e6dcff;background:#252236;border-color:#4a3d63}
+.message-copy.copied{color:#8fe0b4;border-color:#315b48;background:#17281f}
+.disclaimer{font-size:10px;color:#777b8e}
+.panel,.stat-card{background:linear-gradient(145deg,#171a27ed,#12141ded);border-color:#2c3042;border-radius:17px}
+.panel{box-shadow:0 12px 35px #0002}
+.primary{background:linear-gradient(120deg,#d2bdff,#a88be9)}
+.auth-screen{background:radial-gradient(ellipse at 50% 0%,#46326366,transparent 52%),#0b0c12}
+.auth-card{background:rgba(20,22,33,.94);border-color:#57487580;backdrop-filter:blur(24px)}
+.engine-pill{background:#171b27;border-color:#2e3444}
+.toast{backdrop-filter:blur(18px);box-shadow:0 12px 40px #0007}
+@media(max-width:850px){.topbar{height:60px}.chat-view{min-height:calc(100vh - 60px);padding:14px 13px 12px}.welcome{padding:18px 0}.welcome h2{font-size:clamp(35px,10vw,48px)}.suggestions{gap:9px}.suggestions button{min-height:106px;padding:13px;border-radius:13px}.messages{padding:8px 1px 25px}.message{gap:10px;margin:20px 0}.message-content{font-size:13.5px}.composer-wrap{margin-top:10px}.composer{padding:13px 13px 10px}.developer-view{padding:30px 14px}.panel{padding:16px}}
+@media(max-width:420px){.welcome h2{font-size:36px}.welcome>p{font-size:12px}.suggestions b{font-size:10px}.suggestions small{font-size:9px}.message .msg-avatar{width:29px;height:29px}.message-copy{padding:5px 7px}}
