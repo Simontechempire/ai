@@ -140,3 +140,12 @@ html[data-theme="light"] pre{background:#17141f;color:#e8e2ff}
 html[data-theme="light"] .copy-btn{color:#5b3fc0;border-color:#e2def0}
 html[data-theme="light"] .key-row code{color:#5b3fc0}
 html[data-theme="light"] .badge{background:#efeaff;color:#5b3fc0}
+
+/* Authentication form reliability and mobile layout */
+#auth-form{display:block;width:100%}
+#auth-form .field input{display:block;min-height:46px;font-size:14px}
+#auth-form .field input:focus{outline:none;border-color:#a88be9;box-shadow:0 0 0 3px #a88be922}
+#auth-submit:disabled{opacity:.65;cursor:wait;transform:none}
+#auth-error{display:block;min-height:18px;margin:12px 0 0;line-height:1.5;overflow-wrap:anywhere}
+#auth-error:empty{min-height:0;margin:0}
+@media(max-width:480px){.auth-screen{padding:16px}.auth-card{width:100%;padding:28px 20px;border-radius:20px}.auth-tabs{margin:20px 0}.primary.full{min-height:46px}}
