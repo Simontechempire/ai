@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#101116"><meta name="description" content="FACELESS AI — your self-hosted intelligence platform.">
   <title>FACELESS AI</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=auth-fix-1">
 </head>
 <body>
   <div id="auth-screen" class="auth-screen">
@@ -16,7 +16,7 @@
       <form id="auth-form">
         <div id="name-wrap" class="field hidden"><label>Your name</label><input name="name" placeholder="Your name" autocomplete="name"></div>
         <div class="field"><label>Email address</label><input name="email" type="email" placeholder="you@example.com" required autocomplete="email"></div>
-        <div class="field"><label>Password</label><input name="password" type="password" placeholder="At least 8 characters" required autocomplete="current-password"></div>
+        <div class="field"><label>Password</label><input name="password" type="password" placeholder="Your password" required autocomplete="current-password"></div>
         <div id="verify-wrap" class="field hidden"><label>Six-digit email verification code</label><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div><button class="primary full" type="submit" id="auth-submit">Sign in <span>↗</span></button><p id="auth-error" class="error"></p>
       </form><p class="tiny muted">Accounts are stored securely on this server.</p>
     </div>
@@ -86,5 +86,5 @@ Content-Type: application/json
     });
   })();
   </script>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=auth-fix-1"></script>
 </body></html>
